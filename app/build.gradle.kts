@@ -1,5 +1,3 @@
-import org.gradle.kotlin.dsl.release
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -45,7 +43,9 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            applicationIdSuffix = ".debug"
             signingConfig = signingConfigs.getByName("release")
+            versionNameSuffix = ".debug"
         }
     }
     compileOptions {
@@ -136,8 +136,8 @@ dependencies {
 }
 
 // Debug 构建完成后自动安装到模拟器
-afterEvaluate {
-    tasks.named("assembleDebug") {
-        finalizedBy("installDebug")
-    }
-}
+//afterEvaluate {
+//    tasks.named("assembleDebug") {
+//        finalizedBy("installDebug")
+//    }
+//}

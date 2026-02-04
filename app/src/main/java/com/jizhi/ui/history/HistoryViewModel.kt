@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jizhi.Constants
 import com.jizhi.data.local.SentenceEntity
 import com.jizhi.data.remote.JinrishiciClient
 import com.jizhi.repository.SentenceRepository
@@ -134,12 +135,9 @@ class HistoryViewModel @Inject constructor(
 
     /**
      * 将指定句子更新到小组件
-     * 1. 保存到 SharedPreferences
-     * 2. 发送广播更新小组件
      */
     fun updateWidget(sentence: SentenceEntity) {
         viewModelScope.launch {
-            // 保存到 SharedPreferences
             JinrishiciClient.saveTodaySentenceForWidget(
                 context = context,
                 id = sentence.id,
@@ -151,9 +149,8 @@ class HistoryViewModel @Inject constructor(
                 author = sentence.author,
                 isFavorite = sentence.isFavorite
             )
-            // 发送广播更新小组件
             val intent = Intent(context, SentenceWidgetProvider::class.java).apply {
-                action = SentenceWidgetProvider.ACTION_UPDATE_ALL
+                action = Constants.ACTION_UPDATE_ALL
             }
             context.sendBroadcast(intent)
         }
