@@ -1,0 +1,795 @@
+package com.jizhi.ui.setting
+
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jizhi.LanguageConstants
+import com.jizhi.LocaleManager
+import com.jizhi.R
+import com.jizhi.data.BackgroundColorOption
+import com.jizhi.data.FontOption
+import com.jizhi.data.LineBreakModeOptions
+import com.jizhi.data.UpdateIntervalOptions
+import com.jizhi.data.WidgetColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingScreen(
+    viewModel: SettingViewModel,
+    onNavigateBack: () -> Unit = {}
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        viewModel.processIntent(SettingIntent.LoadSettings)
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.sideEffect.collectLatest { effect ->
+            when (effect) {
+                is SettingSideEffect.NavigateBack -> onNavigateBack()
+                is SettingSideEffect.RefreshWidget -> {}
+            }
+        }
+    }
+
+    val currentLanguage by LocaleManager.currentLanguage.collectAsStateWithLifecycle()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings_title)) },
+                navigationIcon = {
+                    IconButton(onClick = { viewModel.processIntent(SettingIntent.NavigateBack) }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.content_description_back_alt)
+                        )
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            item {
+                LanguageSettingItem(
+                    currentLanguage = currentLanguage,
+                    onLanguageSelected = { language ->
+                        scope.launch {
+                            LocaleManager.setLanguage(context, language)
+                            delay(100)
+                        }
+                    }
+                )
+            }
+
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            }
+
+            item {
+                SettingItem(
+                    title = stringResource(R.string.widget_update_interval),
+                    value = getIntervalDisplayText(state.selectedInterval),
+                    onClick = { viewModel.processIntent(SettingIntent.ShowIntervalSheet) }
+                )
+            }
+
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            }
+
+            item {
+                SettingItem(
+                    title = stringResource(R.string.line_break_poem_display),
+                    value = LineBreakModeOptions.options.find { it.first == state.selectedLineBreakMode }?.second
+                        ?: "",
+                    onClick = { viewModel.processIntent(SettingIntent.ShowLineBreakSheet) }
+                )
+            }
+
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            }
+
+            item {
+                SettingItemWithFontPreview(
+                    title = stringResource(R.string.app_font),
+                    value = state.selectedFontName,
+                    onClick = { viewModel.processIntent(SettingIntent.ShowFontSheet) }
+                )
+            }
+
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            }
+
+            item {
+                SettingItemWithPreview(
+                    title = stringResource(R.string.widget_background_color),
+                    value = state.selectedColorName,
+                    color = state.backgroundColor,
+                    onClick = { viewModel.processIntent(SettingIntent.ShowColorSheet) }
+                )
+            }
+
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            }
+
+            item {
+                SettingItemWithPreview(
+                    title = stringResource(R.string.widget_text_color),
+                    value = state.selectedTextColorName,
+                    color = state.textColor,
+                    onClick = { viewModel.processIntent(SettingIntent.ShowTextColorSheet) }
+                )
+            }
+        }
+    }
+
+    if (state.showIntervalSheet) {
+        IntervalBottomSheet(
+            selectedInterval = state.selectedInterval,
+            onIntervalSelected = { viewModel.processIntent(SettingIntent.UpdateInterval(it)) },
+            onDismiss = { viewModel.processIntent(SettingIntent.HideIntervalSheet) }
+        )
+    }
+
+    if (state.showLineBreakSheet) {
+        LineBreakBottomSheet(
+            selectedMode = state.selectedLineBreakMode,
+            onModeSelected = { viewModel.processIntent(SettingIntent.UpdateLineBreakMode(it)) },
+            onDismiss = { viewModel.processIntent(SettingIntent.HideLineBreakSheet) }
+        )
+    }
+
+    if (state.showColorSheet) {
+        ColorPickerBottomSheet(
+            currentColor = state.backgroundColor,
+            currentColorName = state.selectedColorName,
+            colorOptions = WidgetColors.BACKGROUND_COLORS,
+            title = stringResource(R.string.select_background_color),
+            onColorSelected = { color, name ->
+                viewModel.processIntent(
+                    SettingIntent.UpdateBackgroundColor(
+                        color,
+                        name
+                    )
+                )
+            },
+            onCustomClick = { viewModel.processIntent(SettingIntent.ShowCustomColorDialog) },
+            onDismiss = { viewModel.processIntent(SettingIntent.HideColorSheet) }
+        )
+    }
+
+    if (state.showTextColorSheet) {
+        ColorPickerBottomSheet(
+            currentColor = state.textColor,
+            currentColorName = state.selectedTextColorName,
+            colorOptions = WidgetColors.TEXT_COLORS,
+            title = stringResource(R.string.select_color),
+            onColorSelected = { color, name ->
+                viewModel.processIntent(
+                    SettingIntent.UpdateTextColor(
+                        color,
+                        name
+                    )
+                )
+            },
+            onCustomClick = { viewModel.processIntent(SettingIntent.ShowCustomTextColorDialog) },
+            onDismiss = { viewModel.processIntent(SettingIntent.HideTextColorSheet) }
+        )
+    }
+
+    if (state.showFontSheet) {
+        FontPickerBottomSheet(
+            currentFontId = state.selectedFontId,
+            currentFontName = state.selectedFontName,
+            fontOptions = state.fontOptions,
+            onFontSelected = { fontId, fontName ->
+                viewModel.processIntent(
+                    SettingIntent.UpdateFont(
+                        fontId,
+                        fontName
+                    )
+                )
+            },
+            onAddFontClick = { viewModel.processIntent(SettingIntent.ShowAddFontDialog) },
+            onDismiss = { viewModel.processIntent(SettingIntent.HideFontSheet) }
+        )
+    }
+
+    if (state.showAddFontDialog) {
+        AddFontDialog(
+            onDismiss = { viewModel.processIntent(SettingIntent.HideAddFontDialog) },
+            onFontAdded = { fontPath -> viewModel.processIntent(SettingIntent.AddCustomFont(fontPath)) }
+        )
+    }
+}
+
+@Composable
+private fun SettingItem(
+    title: String,
+    value: String,
+    onClick: () -> Unit
+) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(value) },
+        trailingContent = {
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        modifier = Modifier.clickable(onClick = onClick)
+    )
+}
+
+@Composable
+private fun SettingItemWithPreview(
+    title: String,
+    value: String,
+    color: Int,
+    onClick: () -> Unit
+) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(value) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(androidx.compose.ui.graphics.Color(color))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        modifier = Modifier.clickable(onClick = onClick)
+    )
+}
+
+@Composable
+private fun SettingItemWithFontPreview(
+    title: String,
+    value: String,
+    onClick: () -> Unit
+) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(value) },
+        trailingContent = {
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        modifier = Modifier.clickable(onClick = onClick)
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun IntervalBottomSheet(
+    selectedInterval: Float,
+    onIntervalSelected: (Float) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(bottom = 32.dp)) {
+            Text(
+                text = stringResource(R.string.select_interval),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+            )
+
+            UpdateIntervalOptions.options.forEachIndexed { index, (hours, displayText) ->
+                Column {
+                    ListItem(
+                        headlineContent = { Text(displayText) },
+                        trailingContent = {
+                            if (selectedInterval == hours) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = stringResource(R.string.widget_selected),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        },
+                        modifier = Modifier.clickable { onIntervalSelected(hours) }
+                    )
+                    if (index < UpdateIntervalOptions.options.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LineBreakBottomSheet(
+    selectedMode: Int,
+    onModeSelected: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(bottom = 32.dp)) {
+            Text(
+                text = stringResource(R.string.select_line_break),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+            )
+
+            LineBreakModeOptions.options.forEachIndexed { index, (value, displayName) ->
+                Column {
+                    ListItem(
+                        headlineContent = { Text(displayName) },
+                        supportingContent = {
+                            Text(
+                                text = LineBreakModeOptions.descriptions[value] ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        trailingContent = {
+                            if (selectedMode == value) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = stringResource(R.string.widget_selected),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        },
+                        modifier = Modifier.clickable { onModeSelected(value) }
+                    )
+                    if (index < LineBreakModeOptions.options.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ColorPickerBottomSheet(
+    currentColor: Int,
+    currentColorName: String,
+    colorOptions: List<BackgroundColorOption>,
+    title: String,
+    onColorSelected: (Int, String) -> Unit,
+    onCustomClick: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val chunks = colorOptions.chunked(4)
+                items(chunks) { rowColors ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        rowColors.forEach { option ->
+                            ColorOptionItem(
+                                option = option,
+                                isSelected = currentColor == option.color,
+                                onClick = { onColorSelected(option.color, option.name) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(4 - rowColors.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.custom_color)) },
+                supportingContent = { Text("输入ARGB格式颜色值") },
+                leadingContent = {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                },
+                trailingContent = {
+                    if (currentColorName == "自定义") {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = stringResource(R.string.widget_selected),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                },
+                modifier = Modifier.clickable(onClick = onCustomClick)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ColorOptionItem(
+    option: BackgroundColorOption,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(androidx.compose.ui.graphics.Color(option.color))
+                .then(
+                    if (isSelected) {
+                        Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    } else {
+                        Modifier.border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    }
+                )
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = option.name,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FontPickerBottomSheet(
+    currentFontId: String,
+    currentFontName: String,
+    fontOptions: List<FontOption>,
+    onFontSelected: (String, String) -> Unit,
+    onAddFontClick: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.select_font),
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                items(fontOptions) { fontOption ->
+                    ListItem(
+                        headlineContent = { Text(fontOption.name) },
+                        supportingContent = {
+                            if (fontOption.isCustom) {
+                                Text(
+                                    text = fontOption.fontFamily,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
+                        leadingContent = {
+                            if (fontOption.isCustom) {
+                                Icon(
+                                    imageVector = Icons.Default.Folder,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        },
+                        trailingContent = {
+                            if (currentFontId == fontOption.id) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = stringResource(R.string.widget_selected),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        },
+                        modifier = Modifier.clickable {
+                            onFontSelected(
+                                fontOption.id,
+                                fontOption.name
+                            )
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.add_custom_font)) },
+                supportingContent = { Text("从文件选择 .ttf 或 .otf 字体文件") },
+                leadingContent = {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                },
+                modifier = Modifier.clickable(onClick = onAddFontClick)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddFontDialog(
+    onDismiss: () -> Unit,
+    onFontAdded: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val fontFilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        uri?.let {
+            val fontPath = copyFontToPrivateDir(context, it)
+            if (fontPath != null) {
+                onFontAdded(fontPath)
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("添加自定义字体") },
+        text = {
+            Column {
+                Text(
+                    text = "选择字体文件（.ttf 或 .otf 格式）",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "提示：自定义字体会应用到整个应用，包括首页、详情页、历史记录和小组件。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { fontFilePicker.launch("font/*") }
+            ) {
+                Text("选择文件")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消")
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguageSettingItem(
+    currentLanguage: String,
+    onLanguageSelected: (String) -> Unit
+) {
+    var showLanguageSheet by remember { mutableStateOf(false) }
+
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.language_setting)) },
+        supportingContent = {
+            Text(
+                when (currentLanguage) {
+                    "chinese" -> stringResource(R.string.language_chinese)
+                    "english" -> stringResource(R.string.language_english)
+                    else -> stringResource(R.string.language_system)
+                }
+            )
+        },
+        trailingContent = {
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        modifier = Modifier.clickable { showLanguageSheet = true }
+    )
+
+    if (showLanguageSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showLanguageSheet = false }
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 32.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.language_select),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(vertical = 16.dp)
+                )
+
+                LanguageOptionItem(
+                    title = stringResource(R.string.language_system),
+                    isSelected = currentLanguage == "system",
+                    onClick = {
+                        showLanguageSheet = false
+                        onLanguageSelected(LanguageConstants.Language.SYSTEM.value)
+                    }
+                )
+
+                LanguageOptionItem(
+                    title = stringResource(R.string.language_chinese),
+                    isSelected = currentLanguage == "chinese",
+                    onClick = {
+                        showLanguageSheet = false
+                        onLanguageSelected(LanguageConstants.Language.CHINESE.value)
+                    }
+                )
+
+                LanguageOptionItem(
+                    title = stringResource(R.string.language_english),
+                    isSelected = currentLanguage == "english",
+                    onClick = {
+                        showLanguageSheet = false
+                        onLanguageSelected(LanguageConstants.Language.ENGLISH.value)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageOptionItem(
+    title: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    ListItem(
+        headlineContent = { Text(title) },
+        trailingContent = {
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        },
+        modifier = Modifier.clickable(onClick = onClick)
+    )
+}
+
+private fun copyFontToPrivateDir(context: Context, uri: Uri): String? {
+    return try {
+        val inputStream = context.contentResolver.openInputStream(uri) ?: return null
+        val fileName = "font_${System.currentTimeMillis()}.ttf"
+        val fontFile = context.getFileStreamPath(fileName)
+
+        fontFile.outputStream().use { output ->
+            inputStream.copyTo(output)
+        }
+        inputStream.close()
+
+        fontFile.absolutePath
+    } catch (e: Exception) {
+        null
+    }
+}
+
+private fun getIntervalDisplayText(intervalHours: Float): String {
+    return when (intervalHours) {
+        0.25f -> "15分钟"
+        0.5f -> "30分钟"
+        1f -> "1小时"
+        2f -> "2小时"
+        3f -> "3小时"
+        6f -> "6小时"
+        8f -> "8小时"
+        24f -> "1天"
+        -1f -> "永不自动更新"
+        else -> "1小时"
+    }
+}

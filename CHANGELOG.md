@@ -2,6 +2,24 @@
 
 所有变更按照时间倒序排列。
 
+## [v1.1.1] - 2026-04-03
+
+### Bug 修复
+
+#### 桌面小组件定时更新修复
+- **修复缓存不保存问题**：WorkManager 定时更新时现在会正确保存数据到 DataStore 缓存
+- **支持无网络更新**：移除了 WorkManager 的网络约束，离线时从 Room 数据库读取随机历史记录
+- **统一配置存储**：SettingActivity 和 JiZhiApplication 使用统一的 DataStoreManager 保存更新周期
+- **Widget 生命周期管理**：添加/移除小组件时自动调度/取消 WorkManager
+
+### 代码优化
+
+- Worker 主动检测网络状态，有网从 API 获取，无网从本地读取
+- API 数据同时保存到 DataStore（Widget 显示用）和 Room（离线备用）
+- 无网时自动 fallback 到 Room 历史记录
+
+---
+
 ## [v1.1.0] - 2026-02-01
 
 ### 新增功能

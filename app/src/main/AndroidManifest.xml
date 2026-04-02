@@ -34,7 +34,6 @@
         <activity
             android:name=".ui.main.MainActivity"
             android:exported="true"
-            android:label="@string/app_name"
             android:launchMode="singleTask"
             android:theme="@style/Theme.JiZhi">
             <intent-filter>
@@ -43,45 +42,9 @@
             </intent-filter>
         </activity>
 
-        <!-- 历史记录页面 -->
-        <activity
-            android:name=".ui.history.HistoryActivity"
-            android:exported="false"
-            android:label="历史记录"
-            android:theme="@style/Theme.JiZhi"
-            android:parentActivityName=".ui.main.MainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".ui.main.MainActivity" />
-        </activity>
-
-        <!-- 诗词详情页面 -->
-        <activity
-            android:name=".ui.detail.DetailActivity"
-            android:exported="false"
-            android:label="诗词详情"
-            android:theme="@style/Theme.JiZhi"
-            android:parentActivityName=".ui.main.MainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".ui.main.MainActivity" />
-        </activity>
-
-        <!-- 设置页面 -->
-        <activity
-            android:name=".ui.setting.SettingActivity"
-            android:exported="false"
-            android:label="设置"
-            android:theme="@style/Theme.JiZhi"
-            android:parentActivityName=".ui.main.MainActivity">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".ui.main.MainActivity" />
-        </activity>
-
-        <!-- 小组件提供者 -->
+        <!-- Glance 小组件提供者 -->
         <receiver
-            android:name=".widget.SentenceWidgetProvider"
+            android:name=".widget.glance.SentenceGlanceWidgetReceiver"
             android:exported="true"
             android:label="句子小组件">
             <intent-filter>
@@ -89,14 +52,8 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_info" />
+                android:resource="@xml/widget_glance_info" />
         </receiver>
-
-        <!-- 小组件更新服务 -->
-        <service
-            android:name=".widget.SentenceWidgetService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
     </application>
 
 </manifest>

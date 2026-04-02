@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Typeface
 import com.jizhi.data.local.DataStoreManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -251,6 +253,12 @@ class WidgetPreferences(private val context: Context) {
         saveWidgetConfig(config.copy(updateIntervalHours = intervalHours))
     }
 
+    fun getLineBreakModeFlow(): Flow<LineBreakMode> {
+        return DataStoreManager.getLineBreakModeFlow(context).map { value ->
+            LineBreakMode.fromValue(value)
+        }
+    }
+
     suspend fun getLineBreakMode(): LineBreakMode {
         return withContext(Dispatchers.IO) {
             val value = DataStoreManager.getLineBreakMode(context)
@@ -262,6 +270,10 @@ class WidgetPreferences(private val context: Context) {
         withContext(Dispatchers.IO) {
             DataStoreManager.saveLineBreakMode(context, mode.value)
         }
+    }
+
+    fun getWidgetBackgroundColorFlow(): Flow<Int> {
+        return DataStoreManager.getWidgetBackgroundColorFlow(context).map { it.toInt() }
     }
 
     suspend fun getWidgetBackgroundColor(): Int {
@@ -276,6 +288,10 @@ class WidgetPreferences(private val context: Context) {
         }
     }
 
+    fun getWidgetTextColorFlow(): Flow<Int> {
+        return DataStoreManager.getWidgetTextColorFlow(context).map { it.toInt() }
+    }
+
     suspend fun getWidgetTextColor(): Int {
         return withContext(Dispatchers.IO) {
             DataStoreManager.getWidgetTextColor(context).toInt()
@@ -286,6 +302,10 @@ class WidgetPreferences(private val context: Context) {
         withContext(Dispatchers.IO) {
             DataStoreManager.saveWidgetTextColor(context, color.toLong())
         }
+    }
+
+    fun getSelectedFontIdFlow(): Flow<String> {
+        return DataStoreManager.getSelectedFontIdFlow(context)
     }
 
     suspend fun getSelectedFontId(): String {

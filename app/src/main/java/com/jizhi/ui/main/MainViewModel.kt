@@ -1,22 +1,26 @@
 package com.jizhi.ui.main
 
 import android.content.Context
-import android.content.Intent
+import android.util.Log
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jizhi.Constants
 import com.jizhi.data.local.SentenceEntity
 import com.jizhi.data.remote.JinrishiciClient
 import com.jizhi.repository.SentenceRepository
-import com.jizhi.ui.detail.DetailActivity
+import com.jizhi.widget.glance.SentenceGlanceWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -26,101 +30,119 @@ class MainViewModel @Inject constructor(
     private val repository: SentenceRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<MainUiState>(MainUiState.Loading)
-    val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+    private val _state = MutableStateFlow(MainState.initial())
+    val state: StateFlow<MainState> = _state.asStateFlow()
+
+    private val _sideEffect = MutableSharedFlow<MainSideEffect>()
+    val sideEffect: SharedFlow<MainSideEffect> = _sideEffect.asSharedFlow()
 
     private var currentSentenceId: String? = null
-    private var isRefreshing = false
-    private var isFromWidget = false
     private var collectJob: Job? = null
 
-    fun loadTodaySentence(fromWidget: Boolean = false) {
+    fun processIntent(intent: MainIntent) {
+        when (intent) {
+            is MainIntent.LoadTodaySentence -> loadTodaySentence(
+                intent.fromWidget,
+                intent.onWidgetLoadComplete
+            )
+
+            is MainIntent.ToggleFavorite -> toggleFavorite()
+            is MainIntent.Refresh -> refresh()
+            is MainIntent.NavigateToDetail -> navigateToDetail(intent.sentenceId)
+            is MainIntent.NavigateToHistory -> navigateToHistory()
+            is MainIntent.NavigateToSettings -> navigateToSettings()
+        }
+    }
+
+    private fun loadTodaySentence(fromWidget: Boolean, onWidgetLoadComplete: (() -> Unit)? = null) {
+        _state.update { it.copy(isLoading = true, isWidgetMode = fromWidget) }
         if (fromWidget) {
-            loadFromWidget()
+            loadFromWidget(onWidgetLoadComplete)
         } else {
             loadFromApi()
         }
     }
 
-    private fun loadFromWidget() {
+    private fun loadFromWidget(onWidgetLoadComplete: (() -> Unit)?) {
         viewModelScope.launch {
-            _uiState.value = MainUiState.Loading
             try {
                 val widgetData = JinrishiciClient.getWidgetSentenceDetail(context)
-                if (widgetData != null) {
+                if (widgetData != null && widgetData.content.isNotEmpty()) {
                     currentSentenceId = widgetData.id
 
                     if (widgetData.id.isNotEmpty()) {
                         val sentence = repository.getSentenceById(widgetData.id)
                         if (sentence != null) {
-                            _uiState.value = MainUiState.Success(sentence)
+                            _state.update {
+                                it.copy(
+                                    isLoading = false,
+                                    sentence = sentence,
+                                    isFavorite = sentence.isFavorite,
+                                    error = null
+                                )
+                            }
                             startSentenceListener(sentence.id)
+                            onWidgetLoadComplete?.invoke()
                         } else {
-                            _uiState.value = MainUiState.WidgetSentence(
-                                id = widgetData.id,
-                                content = widgetData.content,
-                                originContentList = widgetData.originContentList,
-                                title = widgetData.title,
-                                dynasty = widgetData.dynasty,
-                                author = widgetData.author,
-                                isFavorite = widgetData.isFavorite
-                            )
+                            val entity = widgetData.toSentenceEntity()
+                            _state.update {
+                                it.copy(
+                                    isLoading = false,
+                                    sentence = entity,
+                                    isFavorite = widgetData.isFavorite,
+                                    error = null
+                                )
+                            }
+                            onWidgetLoadComplete?.invoke()
                         }
                     } else {
-                        _uiState.value = MainUiState.WidgetSentence(
-                            id = widgetData.id,
-                            content = widgetData.content,
-                            originContentList = widgetData.originContentList,
-                            title = widgetData.title,
-                            dynasty = widgetData.dynasty,
-                            author = widgetData.author,
-                            isFavorite = widgetData.isFavorite
-                        )
+                        val entity = widgetData.toSentenceEntity()
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                sentence = entity,
+                                isFavorite = widgetData.isFavorite,
+                                error = null
+                            )
+                        }
+                        onWidgetLoadComplete?.invoke()
                     }
                 } else {
-                    _uiState.value = MainUiState.Error("小组件暂无数据")
+                    loadFromHistory()
                 }
             } catch (e: Exception) {
-                _uiState.value = MainUiState.Error(e.message ?: "加载失败")
+                loadFromHistory()
             }
         }
     }
 
-    private fun loadFromDatabase() {
+    private fun loadFromHistory() {
         viewModelScope.launch {
-            _uiState.value = MainUiState.Loading
             try {
-                repository.getRecentSentences(1).collectLatest { sentences ->
-                    val sentence = sentences.firstOrNull()
-                    if (sentence != null) {
-                        _uiState.value = MainUiState.Success(sentence)
-                        currentSentenceId = sentence.id
-                        startSentenceListener(sentence.id)
-                    } else {
-                        val widgetData = JinrishiciClient.getWidgetSentenceDetail(context)
-                        if (widgetData != null) {
-                            _uiState.value = MainUiState.WidgetSentence(
-                                content = widgetData.content,
-                                originContentList = widgetData.originContentList,
-                                title = widgetData.title,
-                                dynasty = widgetData.dynasty,
-                                author = widgetData.author
-                            )
-                            currentSentenceId = "widget_${widgetData.content.hashCode()}"
-                        } else {
-                            _uiState.value = MainUiState.Error("暂无数据")
-                        }
+                val sentence = repository.getRandomSentenceFromHistory()
+                if (sentence != null) {
+                    currentSentenceId = sentence.id
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            sentence = sentence,
+                            isFavorite = sentence.isFavorite,
+                            error = null
+                        )
                     }
+                    startSentenceListener(sentence.id)
+                } else {
+                    _state.update { it.copy(isLoading = false, error = "暂无历史记录") }
                 }
             } catch (e: Exception) {
-                _uiState.value = MainUiState.Error(e.message ?: "加载失败")
+                _state.update { it.copy(isLoading = false, error = e.message ?: "加载失败") }
             }
         }
     }
 
     private fun loadFromApi() {
         viewModelScope.launch {
-            _uiState.value = MainUiState.Loading
+            _state.update { it.copy(isLoading = true) }
 
             repository.getTodaySentence()
                 .onSuccess { response ->
@@ -147,34 +169,61 @@ class MainViewModel @Inject constructor(
                     }
 
                     if (sentence != null && sentenceId != null) {
-                        _uiState.value = MainUiState.Success(sentence)
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                sentence = sentence,
+                                isFavorite = sentence.isFavorite,
+                                error = null
+                            )
+                        }
                         currentSentenceId = sentenceId
                         startSentenceListener(sentenceId)
                         updateWidget()
-                        JinrishiciClient.saveTodaySentenceForWidget(
-                            context,
-                            id = sentence.id,
-                            content = sentence.content,
-                            originContentList = sentence.originContentList,
-                            translateList = sentence.translateList,
-                            title = sentence.title,
-                            dynasty = sentence.dynasty,
-                            author = sentence.author,
-                            isFavorite = sentence.isFavorite
-                        )
+                        saveToWidget(sentence)
                     } else {
-                        _uiState.value = MainUiState.Error("获取数据失败")
+                        _state.update { it.copy(isLoading = false, error = "获取数据失败") }
                     }
                 }
                 .onFailure { e ->
-                    _uiState.value = MainUiState.Error(e.message ?: "网络请求失败")
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            error = e.message ?: "网络请求失败"
+                        )
+                    }
                 }
         }
     }
 
+    private fun saveToWidget(sentence: SentenceEntity) {
+        viewModelScope.launch {
+            JinrishiciClient.saveTodaySentenceForWidget(
+                context,
+                id = sentence.id,
+                content = sentence.content,
+                originContentList = sentence.originContentList,
+                translateList = sentence.translateList,
+                title = sentence.title,
+                dynasty = sentence.dynasty,
+                author = sentence.author,
+                isFavorite = sentence.isFavorite
+            )
+        }
+    }
+
     private fun updateWidget() {
-        val intent = Intent(Constants.ACTION_UPDATE_ALL)
-        context.sendBroadcast(intent)
+        viewModelScope.launch {
+            try {
+                val manager = GlanceAppWidgetManager(context)
+                val glanceIds = manager.getGlanceIds(SentenceGlanceWidget::class.java)
+                glanceIds.forEach { glanceId ->
+                    SentenceGlanceWidget().update(context, glanceId)
+                }
+            } catch (e: Exception) {
+                Log.w("MainViewModel", "Failed to update widget", e)
+            }
+        }
     }
 
     private fun startSentenceListener(sentenceId: String) {
@@ -183,96 +232,60 @@ class MainViewModel @Inject constructor(
         collectJob = viewModelScope.launch {
             repository.getSentenceByIdFlow(sentenceId).collectLatest { sentence ->
                 if (sentence != null) {
-                    _uiState.value = MainUiState.Success(sentence)
+                    _state.update {
+                        it.copy(
+                            sentence = sentence,
+                            isFavorite = sentence.isFavorite
+                        )
+                    }
                     currentSentenceId = sentence.id
                 }
             }
         }
     }
 
-    fun toggleFavorite() {
-        currentSentenceId ?: return
+    private fun toggleFavorite() {
+        val sentenceId = currentSentenceId ?: return
+        val currentSentence = _state.value.sentence ?: return
+        val newFavoriteState = !currentSentence.isFavorite
 
         viewModelScope.launch {
-            when (val currentState = _uiState.value) {
-                is MainUiState.Success -> {
-                    val sentence = currentState.sentence
-                    val newFavoriteState = !sentence.isFavorite
-
-                    repository.updateFavorite(sentence.id, newFavoriteState)
-
-                    JinrishiciClient.updateWidgetFavorite(context, newFavoriteState)
-                }
-
-                is MainUiState.WidgetSentence -> {
-                    val widgetSentence = currentState
-                    val newFavoriteState = !widgetSentence.isFavorite
-
-                    val entity = SentenceEntity(
-                        id = widgetSentence.id.ifEmpty { "widget_${widgetSentence.content.hashCode()}" },
-                        content = widgetSentence.content,
-                        originContentList = widgetSentence.originContentList,
-                        popularity = 0,
-                        title = widgetSentence.title,
-                        dynasty = widgetSentence.dynasty,
-                        author = widgetSentence.author,
-                        matchTags = "",
-                        recommendedReason = "",
-                        cacheAt = "",
-                        isFavorite = newFavoriteState,
-                        isFromWidget = true
-                    )
-                    repository.updateFavorite(entity.id, newFavoriteState)
-
-                    _uiState.value = MainUiState.Success(sentence = entity.copy())
-                    currentSentenceId = entity.id
-                    startSentenceListener(entity.id)
-
-                    JinrishiciClient.updateWidgetFavorite(context, newFavoriteState)
-                }
-
-                else -> {}
+            try {
+                repository.updateFavorite(sentenceId, newFavoriteState)
+                JinrishiciClient.updateWidgetFavorite(context, newFavoriteState)
+                _state.update { it.copy(isFavorite = newFavoriteState) }
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Failed to toggle favorite", e)
+                _sideEffect.emit(MainSideEffect.ShowToast("收藏操作失败"))
             }
         }
     }
 
-    fun showDetail(sentence: SentenceEntity) {
-        val intent = Intent(context, DetailActivity::class.java).apply {
-            putExtra(Constants.EXTRA_ID, sentence.id)
-            putExtra(Constants.EXTRA_CONTENT, sentence.content)
-            putExtra(Constants.EXTRA_ORIGIN_CONTENT, sentence.originContent)
-            putExtra(Constants.EXTRA_TRANSLATE, sentence.translate)
-            putExtra(Constants.EXTRA_TITLE, sentence.title)
-            putExtra(Constants.EXTRA_DYNASTY, sentence.dynasty)
-            putExtra(Constants.EXTRA_AUTHOR, sentence.author)
-            putExtra(Constants.EXTRA_IS_FAVORITE, sentence.isFavorite)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    private fun navigateToDetail(sentenceId: String) {
+        viewModelScope.launch {
+            _sideEffect.emit(MainSideEffect.NavigateToDetail(sentenceId))
         }
-        context.startActivity(intent)
     }
 
-    fun showWidgetDetail(widgetSentence: MainUiState.WidgetSentence) {
-        val intent = Intent(context, DetailActivity::class.java).apply {
-            putExtra(Constants.EXTRA_ID, widgetSentence.id)
-            putExtra(Constants.EXTRA_CONTENT, widgetSentence.content)
-            putExtra(Constants.EXTRA_ORIGIN_CONTENT, widgetSentence.originContent)
-            putExtra(Constants.EXTRA_TRANSLATE, "")
-            putExtra(Constants.EXTRA_TITLE, widgetSentence.title)
-            putExtra(Constants.EXTRA_DYNASTY, widgetSentence.dynasty)
-            putExtra(Constants.EXTRA_AUTHOR, widgetSentence.author)
-            putExtra(Constants.EXTRA_IS_FAVORITE, widgetSentence.isFavorite)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    private fun navigateToHistory() {
+        viewModelScope.launch {
+            _sideEffect.emit(MainSideEffect.NavigateToHistory)
         }
-        context.startActivity(intent)
     }
 
-    fun refresh() {
-        if (isRefreshing) return
-        isRefreshing = true
+    private fun navigateToSettings() {
+        viewModelScope.launch {
+            _sideEffect.emit(MainSideEffect.NavigateToSettings)
+        }
+    }
+
+    private fun refresh() {
+        if (_state.value.isRefreshing) return
+        _state.update { it.copy(isRefreshing = true) }
         loadFromApi()
         viewModelScope.launch {
             delay(1000)
-            isRefreshing = false
+            _state.update { it.copy(isRefreshing = false) }
         }
     }
 
@@ -282,22 +295,20 @@ class MainViewModel @Inject constructor(
     }
 }
 
-sealed class MainUiState {
-    data object Loading : MainUiState()
-    data class Success(val sentence: SentenceEntity) : MainUiState()
-    data class Error(val message: String) : MainUiState()
-
-    data class WidgetSentence(
-        val id: String = "",
-        val content: String,
-        val originContentList: List<String> = emptyList(),
-        val translateList: List<String> = emptyList(),
-        val title: String,
-        val dynasty: String,
-        val author: String,
-        val isFavorite: Boolean = false
-    ) : MainUiState() {
-        val originContent: String
-            get() = originContentList.joinToString(Constants.NEWLINE)
-    }
+private fun com.jizhi.data.local.WidgetSentenceData.toSentenceEntity(): SentenceEntity {
+    return SentenceEntity(
+        id = this.id.ifEmpty { "widget_${this.content.hashCode()}" },
+        content = this.content,
+        originContentList = this.originContentList,
+        translateList = this.translateList,
+        popularity = 0,
+        title = this.title,
+        dynasty = this.dynasty,
+        author = this.author,
+        matchTags = "",
+        recommendedReason = "",
+        cacheAt = "",
+        isFavorite = this.isFavorite,
+        isFromWidget = true
+    )
 }

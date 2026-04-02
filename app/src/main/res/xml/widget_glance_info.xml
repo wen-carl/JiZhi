@@ -1,4 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?><!-- 句子小组件配置信息 -->
+<?xml version="1.0" encoding="utf-8"?><!--
+    注意：updatePeriodMillis 在 Glance widget 中被忽略
+    定时更新通过 WorkManager 在 SentenceUpdateWorker 中实现
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp"
     android:minHeight="40dp"
@@ -8,7 +11,8 @@
     android:maxResizeHeight="450dp"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:initialLayout="@layout/widget_sentence"
     android:previewImage="@drawable/widget_preview"
     android:description="@string/widget_description"
-    android:updatePeriodMillis="3600000" />
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0" />

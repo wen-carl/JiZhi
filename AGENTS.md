@@ -1,7 +1,7 @@
 # JiZhi Android 项目 - 智能体操作指南
 
-**Generated**: 2026-03-18
-**Branch**: 未指定
+**Generated**: 2026-04-03
+**Commit**: 12c30f2 (feature_version)
 **Kotlin**: 2.0.21 | **Compose**: BOM 2024.02.00 | **Hilt**: 2.50
 
 ## 项目概述
@@ -20,7 +20,7 @@ JiZhi（今日诗词）是一款基于 Kotlin 2.0.21 + Jetpack Compose + Hilt + 
 | 词牌名智能检测 | ✅ 完成 | `PoemType.kt` |
 | 字体自定义配置 | ✅ 完成 | `SettingActivity.kt` |
 | 小组件展示 | ✅ 完成 | `SentenceWidgetProvider.kt` |
-| 小组件定时更新 | ✅ 完成 | `SentenceUpdateWorker.kt` |
+| 小组件定时更新 | ✅ 完成（已修复缓存问题） | `SentenceUpdateWorker.kt` |
 | 背景色/文本色配置 | ✅ 完成 | `SettingActivity.kt` |
 | 翻译展示 | ✅ 完成 | `DetailActivity.kt` |
 | 喜欢/收藏功能 | ✅ 完成 | Repository 层 |
@@ -271,6 +271,29 @@ val typeface = FontOptions.getTypeface(context, fontOption)
 # 清理并构建
 ./gradlew clean assembleDebug
 ```
+
+### CI/CD 惯例
+
+| Workflow | 触发条件 | 用途 |
+|----------|----------|------|
+| `ci.yml` | push/PR to main | 构建 + 测试 + lint |
+| `release.yml` | GitHub release 创建 | 上传 APK 到 release |
+| `release-on-push.yml` | push to main | 自动版本递增 + tag + release |
+| `opencode.yml` | @opencode 提及 | AI 代码审查 |
+
+**非标准模式:**
+- **Tencent 镜像**: `settings.gradle.kts` 使用腾讯 CDN 镜像
+- **版本名**: 从 git tag 自动计算 (x.y.z 格式，XX.YY.ZZ)
+- **versionCode**: Unix 时间戳 (秒) 而非递增整数
+- **APK 命名**: `JiZhi-$versionName($versionCode)-$buildType.apk`
+
+### 测试状态
+
+**仅含骨架测试**，无可用的 mock 框架:
+- 单元测试: `ExampleUnitTest.kt` (JUnit 4)
+- Android 测试: `ExampleInstrumentedTest.kt` (Espresso)
+- **未实现**: Repository/ViewModel 单元测试、Compose UI 测试
+- 如需扩展测试，添加 MockK: `testImplementation "io.mockk:mockk:1.13.x"`
 
 ## 已知问题
 

@@ -1,6 +1,6 @@
 package com.jizhi.ui.history
 
-import android.content.Intent
+import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -47,47 +47,51 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.R
+import com.jizhi.data.LineBreakMode
 import com.jizhi.data.PoemFormatter
-import com.jizhi.data.WidgetPreferences
 import com.jizhi.data.local.SentenceEntity
-import com.jizhi.ui.detail.DetailActivity
+import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * 历史记录页面（纯 Compose）
- * 展示从今日诗词API获取的所有历史句子
- * 点击跳转到详情页
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     viewModel: HistoryViewModel,
-    onBackClick: () -> Unit
+    onNavigateBack: () -> Unit = {},
+    onNavigateToDetail: (String) -> Unit = {}
 ) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var showDeleteDialog by remember { mutableStateOf<SentenceEntity?>(null) }
-    var showClearAllDialog by remember { mutableStateOf(false) }
 
-    val sentences by viewModel.sentences.collectAsStateWithLifecycle()
-    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        viewModel.sideEffect.collectLatest { effect ->
+            when (effect) {
+                is HistorySideEffect.NavigateToDetail -> onNavigateToDetail(effect.sentenceId)
+                is HistorySideEffect.NavigateBack -> onNavigateBack()
+                is HistorySideEffect.ShowToast -> Toast.makeText(
+                    context,
+                    effect.message,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -100,7 +104,7 @@ fun HistoryScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+                    IconButton(onClick = { viewModel.processIntent(HistoryIntent.NavigateBack) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.content_description_back),
@@ -109,9 +113,9 @@ fun HistoryScreen(
                     }
                 },
                 actions = {
-                    if (sentences.isNotEmpty()) {
+                    if (state.sentences.isNotEmpty()) {
                         IconButton(
-                            onClick = { showClearAllDialog = true },
+                            onClick = { viewModel.processIntent(HistoryIntent.ShowClearAllDialog) },
                             colors = IconButtonDefaults.iconButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             )
@@ -135,8 +139,7 @@ fun HistoryScreen(
                 .padding(paddingValues)
         ) {
             when {
-                isLoading -> {
-                    // 加载状态
+                state.isLoading -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
@@ -158,8 +161,7 @@ fun HistoryScreen(
                     }
                 }
 
-                sentences.isEmpty() -> {
-                    // 空状态
+                state.sentences.isEmpty() -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -167,7 +169,6 @@ fun HistoryScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        // 空状态图标
                         Box(
                             modifier = Modifier
                                 .size(80.dp)
@@ -200,32 +201,48 @@ fun HistoryScreen(
                 }
 
                 else -> {
-                    // 句子列表 - 点击跳转到详情页
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(
-                            items = sentences,
+                            items = state.sentences,
                             key = { it.id }
                         ) { sentence ->
                             SentenceCard(
                                 sentence = sentence,
+                                lineBreakMode = state.lineBreakMode,
                                 onClick = {
-                                    // 跳转到详情页（只传递 ID）
-                                    val intent = Intent(context, DetailActivity::class.java).apply {
-                                        putExtra("sentence_id", sentence.id)
-                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                                    }
-                                    context.startActivity(intent)
+                                    viewModel.processIntent(
+                                        HistoryIntent.NavigateToDetail(
+                                            sentence.id
+                                        )
+                                    )
                                 },
-                                onDeleteClick = { showDeleteDialog = sentence },
-                                onFavoriteClick = { viewModel.toggleFavorite(sentence) },
-                                onWidgetClick = { viewModel.updateWidget(sentence) }
+                                onDeleteClick = {
+                                    viewModel.processIntent(
+                                        HistoryIntent.ShowDeleteDialog(
+                                            sentence
+                                        )
+                                    )
+                                },
+                                onFavoriteClick = {
+                                    viewModel.processIntent(
+                                        HistoryIntent.ToggleFavorite(
+                                            sentence
+                                        )
+                                    )
+                                },
+                                onWidgetClick = {
+                                    viewModel.processIntent(
+                                        HistoryIntent.UpdateWidget(
+                                            sentence
+                                        )
+                                    )
+                                }
                             )
                         }
-                        // 底部间距
                         item {
                             Spacer(modifier = Modifier.height(8.dp))
                         }
@@ -235,10 +252,9 @@ fun HistoryScreen(
         }
     }
 
-    // 删除确认对话框
-    showDeleteDialog?.let { sentence ->
+    state.showDeleteDialog?.let { sentence ->
         AlertDialog(
-            onDismissRequest = { showDeleteDialog = null },
+            onDismissRequest = { viewModel.processIntent(HistoryIntent.HideDeleteDialog) },
             title = { Text(stringResource(R.string.delete_confirmation_title)) },
             text = {
                 Column {
@@ -255,10 +271,7 @@ fun HistoryScreen(
             },
             confirmButton = {
                 TextButton(
-                    onClick = {
-                        viewModel.deleteSentence(sentence.id)
-                        showDeleteDialog = null
-                    },
+                    onClick = { viewModel.processIntent(HistoryIntent.DeleteSentence(sentence.id)) },
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     )
@@ -267,25 +280,21 @@ fun HistoryScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = null }) {
+                TextButton(onClick = { viewModel.processIntent(HistoryIntent.HideDeleteDialog) }) {
                     Text(stringResource(R.string.cancel_button))
                 }
             }
         )
     }
 
-    // 清空所有确认对话框
-    if (showClearAllDialog) {
+    if (state.showClearAllDialog) {
         AlertDialog(
-            onDismissRequest = { showClearAllDialog = false },
+            onDismissRequest = { viewModel.processIntent(HistoryIntent.HideClearAllDialog) },
             title = { Text(stringResource(R.string.clear_all_confirmation_title)) },
             text = { Text(stringResource(R.string.clear_all_confirmation_message)) },
             confirmButton = {
                 TextButton(
-                    onClick = {
-                        viewModel.clearAllHistory()
-                        showClearAllDialog = false
-                    },
+                    onClick = { viewModel.processIntent(HistoryIntent.ClearAllHistory) },
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
                     )
@@ -294,7 +303,7 @@ fun HistoryScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearAllDialog = false }) {
+                TextButton(onClick = { viewModel.processIntent(HistoryIntent.HideClearAllDialog) }) {
                     Text(stringResource(R.string.cancel_button))
                 }
             }
@@ -302,21 +311,15 @@ fun HistoryScreen(
     }
 }
 
-/**
- * 句子卡片组件 - 简约优雅设计
- * 顶部：时间 + 来源信息
- * 中间：诗句内容
- * 底部：操作栏（喜欢 | 更新到小组件 | 删除）
- */
 @Composable
 fun SentenceCard(
     sentence: SentenceEntity,
+    lineBreakMode: LineBreakMode,
     onClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onFavoriteClick: () -> Unit,
     onWidgetClick: () -> Unit
 ) {
-    // 收藏按钮动画
     val scale by animateFloatAsState(
         targetValue = if (sentence.isFavorite) 1.1f else 1f,
         animationSpec = spring(
@@ -352,13 +355,11 @@ fun SentenceCard(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            // 顶部：来源信息在左，时间在右
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 来源信息
                 Text(
                     text = stringResource(R.string.format_dynasty_author, sentence.dynasty, sentence.author) + stringResource(R.string.format_title, sentence.title),
                     style = MaterialTheme.typography.labelMedium,
@@ -369,31 +370,21 @@ fun SentenceCard(
                     modifier = Modifier.weight(1f, fill = false)
                 )
 
-                // 时间
                 Text(
                     text = formatTime(sentence.createdAt),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
             }
-        }
 
-        Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-        // 中间：诗句内容
-        val context = LocalContext.current
-        var lineBreakMode by remember { mutableStateOf<com.jizhi.data.LineBreakMode?>(null) }
-        LaunchedEffect(Unit) {
-            lineBreakMode = WidgetPreferences(context).getLineBreakMode()
-        }
-        if (lineBreakMode != null) {
-            val formattedContent = remember(sentence.content, lineBreakMode!!) {
-                PoemFormatter.format(sentence.content, lineBreakMode!!)
+            val formattedContent = remember(sentence.content, lineBreakMode) {
+                PoemFormatter.format(sentence.content, lineBreakMode)
             }
             val lines = remember(formattedContent) { PoemFormatter.splitLines(formattedContent) }
 
             if (lines.size > 1) {
-                // 多行显示
                 Column {
                     lines.take(3).forEach { line ->
                         Text(
@@ -431,13 +422,11 @@ fun SentenceCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 底部操作栏
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 喜欢按钮
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -457,7 +446,6 @@ fun SentenceCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                // 更新到小组件按钮
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -475,7 +463,6 @@ fun SentenceCard(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                // 删除按钮
                 IconButton(
                     onClick = onDeleteClick,
                     modifier = Modifier.size(36.dp)
@@ -492,9 +479,6 @@ fun SentenceCard(
     }
 }
 
-/**
- * 格式化时间（简短格式）
- */
 private fun formatTime(timestamp: Long): String {
     val format = SimpleDateFormat("MM月dd日 HH:mm", Locale.getDefault())
     return format.format(Date(timestamp))

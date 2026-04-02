@@ -5,17 +5,11 @@
 
     <!-- ==================== 语言设置 ==================== -->
     <string name="language_setting">语言设置</string>
-    <string name="language_setting_en">Language</string>
     <string name="language_system">跟随系统</string>
-    <string name="language_system_en">System Default</string>
     <string name="language_chinese">中文</string>
-    <string name="language_chinese_en">Chinese</string>
-    <string name="language_english">英文</string>
-    <string name="language_english_en">English</string>
+    <string name="language_english">English</string>
     <string name="language_select">选择语言</string>
-    <string name="language_select_en">Select Language</string>
     <string name="language_changed">语言已切换，重启应用后生效</string>
-    <string name="language_changed_en">Language changed. Restart app to apply.</string>
 
     <!-- 默认值 -->
     <string name="default_sentence">今天也要加油哦！</string>

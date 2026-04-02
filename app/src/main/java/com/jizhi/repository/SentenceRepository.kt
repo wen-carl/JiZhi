@@ -132,6 +132,13 @@ class SentenceRepository @Inject constructor(
     }
 
     /**
+     * 从历史记录中获取随机句子（用于 widget 点击后无缓存时）
+     */
+    suspend fun getRandomSentenceFromHistory(): SentenceEntity? = withContext(Dispatchers.IO) {
+        sentenceDao.getRandomSentence()
+    }
+
+    /**
      * 更新喜欢状态
      */
     suspend fun updateFavorite(id: String, isFavorite: Boolean) = withContext(Dispatchers.IO) {

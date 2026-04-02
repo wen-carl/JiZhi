@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-blue?logo=kotlin)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-blue?logo=kotlin)
 ![Jetpack Compose](https://img.shields.io/badge/Compose-BOM%202024.02.00-blue)
 ![License](https://img.shields.io/badge/License-Apache%202.0-green)
 ![Min SDK](https://img.shields.io/badge/Min%20SDK-24-orange)
@@ -26,7 +26,7 @@
 
 ### 桌面小组件
 - **多种尺寸**：支持 1x1、2x2、2x4、3x4 多种小组件尺寸
-- **定时更新**：支持 15 分钟到 1 天的自定义更新频率
+- **定时更新**：支持 15 分钟到 1 天的自定义更新频率，离线时自动使用历史记录
 - **背景色配置**：提供 12 种预设背景色，支持自定义颜色
 - **文字色配置**：提供 8 种预设文字色
 - **字体自定义**：支持系统字体切换和自定义字体文件
@@ -40,7 +40,7 @@
 
 | 类别 | 技术 |
 |------|------|
-| **语言** | Kotlin 2.2.20 |
+| **语言** | Kotlin 2.0.21 |
 | **UI 框架** | Jetpack Compose (BOM 2024.02.00) |
 | **依赖注入** | Hilt 2.50 |
 | **本地存储** | Room + DataStore |

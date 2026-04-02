@@ -1,8 +1,21 @@
-# JiZhi UI 层 — 智能体操作指南
+# JiZhi UI 层
+
+**目录**: `app/src/main/java/com/jizhi/ui/`
 
 ## OVERVIEW
 
 UI 层负责视图渲染、用户交互和状态管理，采用 MVVM + Compose 模式。
+
+## 代码结构
+
+```
+ui/
+├── main/         # MainActivity, MainScreen, MainViewModel
+├── history/      # HistoryActivity, HistoryScreen, HistoryViewModel
+├── detail/       # DetailActivity, DetailViewModel
+├── setting/      # SettingActivity
+└── theme/        # Theme.kt, Color.kt, Type.kt
+```
 
 ## WHERE TO LOOK
 
@@ -35,8 +48,9 @@ UI 层负责视图渲染、用户交互和状态管理，采用 MVVM + Compose �
 
 ## ANTI-PATTERNS
 
-1. **禁止** 在 Activity 中直接调用 API，使用 ViewModel + Repository
-2. **禁止** 在 Compose 中使用 rememberSaveable 存储业务数据，应存 Room
+1. **禁止** Activity 中直接调用 API，使用 ViewModel + Repository
+2. **禁止** Compose 中使用 rememberSaveable 存储业务数据，应存 Room
 3. **禁止** Activity 持有 ViewModel 引用后自行销毁，应由系统管理
 4. **禁止** 硬编码颜色值，应使用 Theme 定义的语义化颜色
-5. **禁止** 在 UI 层处理数据转换逻辑，应在 Repository 或 Formatter 中完成
+5. **禁止** UI 层处理数据转换逻辑，应在 Repository 或 Formatter 中完成
+6. **禁止** Activity 之间通过全局单例共享状态（用 Intent 传参）

@@ -45,7 +45,6 @@ fun JiZhiTheme(
     val activity = context as? Activity
 
     LaunchedEffect(Unit) {
-        LocaleManager.initLocale(context)
     }
 
     val locale by LocaleManager.currentLocale.collectAsState()

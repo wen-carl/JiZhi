@@ -1,3 +1,5 @@
+import java.time.Instant
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,16 +8,64 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// ========== 版本号计算 ==========
+
+// 计算 versionName：规则与 GitHub workflow Calculate next tag 相同
+val versionNameProvider = provider {
+    val lastTag = try {
+        ProcessBuilder("git", "describe", "--tags", "--abbrev=0")
+            .directory(project.rootDir)
+            .redirectErrorStream(true)
+            .start()
+            .inputStream.bufferedReader().readText().trim()
+            .ifEmpty { "0.00.00" }
+    } catch (e: Exception) {
+        "0.00.00"
+    }
+
+    val parts = lastTag.split(".")
+    val x = parts.getOrNull(0)?.toIntOrNull() ?: 0
+    val y = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    val z = parts.getOrNull(2)?.toIntOrNull() ?: 0
+
+    // Increment z
+    var newZ = z + 1
+    var newY = y
+    var newX = x
+
+    // Handle overflow (max 99)
+    if (newZ >= 100) {
+        newZ = 0
+        newY = y + 1
+    }
+    if (newY >= 100) {
+        newY = 0
+        newX = x + 1
+    }
+    if (newX >= 100) {
+        newX = 99
+        newY = 99
+        newZ = 99
+    }
+
+    String.format("%02d.%02d.%02d", newX, newY, newZ)
+}
+
+// versionCode：Unix 时间戳（秒）
+val versionCodeProvider = provider {
+    Instant.now().epochSecond
+}
+
 android {
     namespace = "com.jizhi"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.jizhi"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = versionCodeProvider.get().toInt()
+        versionName = versionNameProvider.get()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -25,7 +75,7 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("../jz.jks")
+            storeFile = file("../jks/jz.jks")
             storePassword = "***REMOVED***"
             keyAlias = "JiZhi"
             keyPassword = "***REMOVED***"
@@ -45,7 +95,6 @@ android {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
             signingConfig = signingConfigs.getByName("release")
-            versionNameSuffix = ".debug"
         }
     }
     compileOptions {
@@ -125,6 +174,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.core)
 
+    // Glance AppWidget
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
+
     // 测试
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
@@ -136,8 +189,17 @@ dependencies {
 }
 
 // Debug 构建完成后自动安装到模拟器
-//afterEvaluate {
-//    tasks.named("assembleDebug") {
+afterEvaluate {
+    tasks.named("assembleDebug") {
 //        finalizedBy("installDebug")
-//    }
-//}
+    }
+}
+
+// ========== APK 输出文件名配置 ==========
+// 规则：JiZhi-$versionName($versionCode)-$buildType.apk
+android.applicationVariants.configureEach {
+    outputs.configureEach {
+        val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
+        output.outputFileName = "JiZhi-${versionName}(${versionCode})-${buildType.name}.apk"
+    }
+}

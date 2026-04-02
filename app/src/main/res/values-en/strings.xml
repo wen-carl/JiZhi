@@ -6,7 +6,7 @@
     <!-- ==================== Language Settings ==================== -->
     <string name="language_setting">Language</string>
     <string name="language_system">System Default</string>
-    <string name="language_chinese">Chinese</string>
+    <string name="language_chinese">中文</string>
     <string name="language_english">English</string>
     <string name="language_select">Select Language</string>
     <string name="language_changed">Language changed. Restart app to apply.</string>
@@ -118,7 +118,6 @@
     <string name="default_title">Poetry</string>
     <string name="default_author">[Unknown]</string>
     <string name="default_dynasty_author">[Unknown]</string>
-    <string name="unknown">Unknown</string>
 
     <!-- ==================== Format Strings ==================== -->
     <string name="format_dynasty_author">[%1$s] %2$s</string>

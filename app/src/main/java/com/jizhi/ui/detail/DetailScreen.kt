@@ -1,11 +1,5 @@
 package com.jizhi.ui.detail
 
-import android.content.Context
-import android.content.res.Configuration
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +28,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -47,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -55,106 +47,44 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.jizhi.Constants
-import com.jizhi.LocaleManager
-import com.jizhi.R
 import com.jizhi.data.LineBreakMode
 import com.jizhi.data.PoemType
 import com.jizhi.data.WidgetPreferences
 import com.jizhi.data.detectPoemType
 import com.jizhi.data.local.SentenceEntity
-import com.jizhi.ui.theme.JiZhiTheme
-import dagger.hilt.android.AndroidEntryPoint
-
-/**
- * 诗词详情页面
- * 优先从数据库加载，如果不存在则显示传递的数据
- */
-@AndroidEntryPoint
-class DetailActivity : ComponentActivity() {
-
-    override fun attachBaseContext(newBase: Context) {
-        val locale = LocaleManager.getSavedLocale(newBase)
-        val config = Configuration(newBase.resources.configuration)
-        config.setLocale(locale)
-        val context = newBase.createConfigurationContext(config)
-        super.attachBaseContext(context)
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-
-        setContent {
-            JiZhiTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    DetailScreen(
-                        onBackClick = { finish() }
-                    )
-                }
-            }
-        }
-    }
-}
+import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DetailScreen(
-    onBackClick: () -> Unit,
-    viewModel: DetailViewModel = hiltViewModel()
+    viewModel: DetailViewModel,
+    sentenceId: String,
+    onNavigateBack: () -> Unit = {}
 ) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val activity = context as? android.app.Activity
 
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var intentData by remember { mutableStateOf<IntentDataHolder?>(null) }
 
-    // 初始化加载
     LaunchedEffect(Unit) {
-        val sentenceId = activity?.intent?.getStringExtra(Constants.EXTRA_ID) ?: ""
-        val intentData = if (activity?.intent?.hasExtra(Constants.EXTRA_CONTENT) == true) {
-            val originContentStr =
-                activity.intent.getStringExtra(Constants.EXTRA_ORIGIN_CONTENT) ?: ""
-            val originContentList = if (originContentStr.isNotEmpty()) {
-                originContentStr.split(Constants.NEWLINE).filter { it.isNotBlank() }
-            } else emptyList()
-
-            val translateStr = activity.intent.getStringExtra(Constants.EXTRA_TRANSLATE) ?: ""
-            val translateList = if (translateStr.isNotEmpty()) {
-                translateStr.split(Constants.NEWLINE).filter { it.isNotBlank() }
-            } else emptyList()
-
-            IntentDataHolder(
-                content = activity.intent.getStringExtra(Constants.EXTRA_CONTENT) ?: "",
-                originContentList = originContentList,
-                translateList = translateList,
-                title = activity.intent.getStringExtra(Constants.EXTRA_TITLE) ?: "",
-                dynasty = activity.intent.getStringExtra(Constants.EXTRA_DYNASTY) ?: "",
-                author = activity.intent.getStringExtra(Constants.EXTRA_AUTHOR) ?: "",
-                isFavorite = activity.intent.getBooleanExtra(
-                    Constants.EXTRA_IS_FAVORITE,
-                    false
-                )
-            )
-        } else null
-
-        viewModel.loadSentence(sentenceId, intentData)
+        viewModel.sideEffect.collectLatest { effect ->
+            when (effect) {
+                is DetailSideEffect.NavigateBack -> onNavigateBack()
+            }
+        }
     }
 
-    val successState = uiState as? DetailUiState.Success
-    val sentence = successState?.sentence
-    val canToggleFavorite = successState?.canToggleFavorite ?: false
+    LaunchedEffect(sentenceId) {
+        viewModel.processIntent(DetailIntent.LoadSentence(sentenceId, intentData))
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("诗词详情") },
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+                    IconButton(onClick = { viewModel.processIntent(DetailIntent.NavigateBack) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "返回"
@@ -162,20 +92,18 @@ fun DetailScreen(
                     }
                 },
                 actions = {
-                    // 数据库中没有该记录时，不显示喜欢按钮
-                    if (canToggleFavorite) {
-                        sentence?.let { s ->
-                            val heartColor by animateColorAsState(
-                                targetValue = if (s.isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                                label = "heartColor"
+                    if (state.canToggleFavorite && state.sentence != null) {
+                        val s = state.sentence!!
+                        val heartColor by animateColorAsState(
+                            targetValue = if (s.isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                            label = "heartColor"
+                        )
+                        IconButton(onClick = { viewModel.processIntent(DetailIntent.ToggleFavorite) }) {
+                            Icon(
+                                imageVector = if (s.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = if (s.isFavorite) "取消喜欢" else "喜欢",
+                                tint = heartColor
                             )
-                            IconButton(onClick = { viewModel.toggleFavorite() }) {
-                                Icon(
-                                    imageVector = if (s.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                    contentDescription = if (s.isFavorite) "取消喜欢" else "喜欢",
-                                    tint = heartColor
-                                )
-                            }
                         }
                     }
                 },
@@ -185,8 +113,8 @@ fun DetailScreen(
             )
         }
     ) { paddingValues ->
-        when (uiState) {
-            is DetailUiState.Loading -> {
+        when {
+            state.isLoading -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -197,16 +125,7 @@ fun DetailScreen(
                 }
             }
 
-            is DetailUiState.Success -> {
-                sentence?.let { s ->
-                    DetailContent(
-                        sentence = s,
-                        modifier = Modifier.padding(paddingValues)
-                    )
-                }
-            }
-
-            is DetailUiState.Error -> {
+            state.error != null -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -214,10 +133,17 @@ fun DetailScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = (uiState as DetailUiState.Error).message,
+                        text = state.error!!,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
+            }
+
+            state.sentence != null -> {
+                DetailContent(
+                    sentence = state.sentence!!,
+                    modifier = Modifier.padding(paddingValues)
+                )
             }
         }
     }
@@ -229,19 +155,16 @@ private fun DetailContent(
     sentence: SentenceEntity,
     modifier: Modifier = Modifier
 ) {
-    // 获取换行模式
     val context = LocalContext.current
-    var lineBreakMode by remember { mutableStateOf<com.jizhi.data.LineBreakMode?>(null) }
+    var lineBreakMode by remember { mutableStateOf<LineBreakMode?>(null) }
     LaunchedEffect(Unit) {
         lineBreakMode = WidgetPreferences(context).getLineBreakMode()
     }
 
-    // 判断诗词类型
     val poemType = remember(sentence.title, sentence.content) {
         detectPoemType(sentence.title, sentence.content)
     }
 
-    // 名句（用于高亮）
     val highlightedContent = remember(sentence.content) {
         sentence.content
     }
@@ -276,7 +199,7 @@ private fun DetailContent(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                     fontFamily = FontFamily.Serif,
-                    lineHeight = 36.sp  // 标题换行行距
+                    lineHeight = 36.sp
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -295,14 +218,9 @@ private fun DetailContent(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 根据诗词类型显示内容
                 when (poemType) {
                     PoemType.POEM -> {
-                        // 诗：居中对齐，使用原文列表，为空时用 content
-                        val displayLines = if (sentence.originContentList.isNotEmpty()) {
-                            sentence.originContentList
-                        } else {
-                            // 如果没有原文，用 content 模拟一行
+                        val displayLines = sentence.originContentList.ifEmpty {
                             listOf(sentence.content)
                         }
                         if (lineBreakMode != null) {
@@ -315,10 +233,7 @@ private fun DetailContent(
                     }
 
                     PoemType.CI -> {
-                        // 词：左对齐，为空时用 content
-                        val displayLines = if (sentence.originContentList.isNotEmpty()) {
-                            sentence.originContentList
-                        } else {
+                        val displayLines = sentence.originContentList.ifEmpty {
                             listOf(sentence.content)
                         }
                         if (lineBreakMode != null) {
@@ -335,7 +250,6 @@ private fun DetailContent(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // 翻译卡片
         if (sentence.hasTranslate) {
             Card(
                 modifier = Modifier
@@ -368,7 +282,6 @@ private fun DetailContent(
             }
         }
 
-        // 推荐理由
         if (sentence.recommendedReason.isNotEmpty()) {
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -396,7 +309,6 @@ private fun DetailContent(
             }
         }
 
-        // 标签
         if (sentence.matchTags.isNotEmpty()) {
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -438,11 +350,6 @@ private fun DetailContent(
     }
 }
 
-/**
- * 诗的内容显示组件
- * 居中对齐，每句一行。单行能显示全就单行，不能就在标点符号处折行。
- * 使用 replace 逻辑加粗名句。
- */
 @Composable
 private fun PoemContent(
     originLines: List<String>,
@@ -450,7 +357,6 @@ private fun PoemContent(
     lineBreakMode: LineBreakMode,
     modifier: Modifier = Modifier
 ) {
-    // 清理名句（去除标点）
     val cleanHighlight = highlightedContent.replace("[，。！？、]".toRegex(), "").trim()
 
     Column(
@@ -458,7 +364,6 @@ private fun PoemContent(
         modifier = modifier.fillMaxWidth()
     ) {
         originLines.forEach { line ->
-            // 根据换行模式处理
             val displayText = when (lineBreakMode) {
                 LineBreakMode.DEFAULT -> line
                 LineBreakMode.AUTO_PUNCTUATION -> {
@@ -485,7 +390,6 @@ private fun PoemContent(
                 }
             }
 
-            // 按换行符分割显示
             displayText.split("\n").forEach { segment ->
                 if (segment.isNotBlank()) {
                     Text(
@@ -503,10 +407,6 @@ private fun PoemContent(
     }
 }
 
-/**
- * 词的内容显示组件
- * 左对齐，在标点符号处折行。使用 replace 逻辑加粗名句。
- */
 @Composable
 private fun CiContent(
     originLines: List<String>,
@@ -514,12 +414,10 @@ private fun CiContent(
     lineBreakMode: LineBreakMode,
     modifier: Modifier = Modifier
 ) {
-    // 清理名句（去除标点）
     val cleanHighlight = highlightedContent.replace("[，。！？、]".toRegex(), "").trim()
 
     Column(modifier = modifier.fillMaxWidth()) {
         originLines.forEach { line ->
-            // 按标点分割（保留标点）
             val segments = mutableListOf<String>()
             val sb = StringBuilder()
             for (char in line) {
@@ -533,7 +431,6 @@ private fun CiContent(
                 segments.add(sb.toString().trim())
             }
 
-            // 显示每句
             segments.forEach { segment ->
                 Text(
                     text = buildAnnotatedStringWithHighlight(segment, cleanHighlight),
@@ -550,10 +447,6 @@ private fun CiContent(
     }
 }
 
-/**
- * 使用 replace 逻辑构建带高亮的 AnnotatedString
- * 将匹配到的名句加粗
- */
 @Composable
 private fun buildAnnotatedStringWithHighlight(
     text: String,

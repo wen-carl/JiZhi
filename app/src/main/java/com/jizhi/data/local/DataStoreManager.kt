@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -20,9 +21,7 @@ object DataStoreManager {
     private val KEY_USER_TOKEN = stringPreferencesKey("user_token")
 
     suspend fun getToken(context: Context): String {
-        return context.tokenDataStore.data.map { preferences ->
-            preferences[KEY_USER_TOKEN] ?: ""
-        }.first()
+        return context.tokenDataStore.data.first()[KEY_USER_TOKEN] ?: ""
     }
 
     suspend fun saveToken(context: Context, token: String) {
@@ -91,14 +90,16 @@ object DataStoreManager {
         val content = preferences[KEY_WIDGET_SENTENCE] ?: ""
         if (content.isEmpty()) return null
 
+        val originContent = preferences[KEY_WIDGET_ORIGIN_CONTENT] ?: ""
+        val translateContent = preferences[KEY_WIDGET_TRANSLATE] ?: ""
         return WidgetSentenceData(
             id = preferences[KEY_WIDGET_ID] ?: "",
             content = content,
             title = preferences[KEY_WIDGET_TITLE] ?: "诗词",
             dynasty = preferences[KEY_WIDGET_DYNASTY] ?: "未知",
             author = preferences[KEY_WIDGET_AUTHOR] ?: "未知",
-            originContentList = emptyList(),
-            translateList = emptyList(),
+            originContentList = if (originContent.isNotEmpty()) originContent.split("\n") else emptyList(),
+            translateList = if (translateContent.isNotEmpty()) translateContent.split("\n") else emptyList(),
             isFavorite = preferences[KEY_WIDGET_IS_FAVORITE] ?: false
         )
     }
@@ -121,9 +122,15 @@ object DataStoreManager {
 
     // ==================== 小组件配置存储 ====================
 
+    // LineBreakMode Flow
+    fun getLineBreakModeFlow(context: Context): Flow<Int> {
+        return context.widgetDataStore.data.map { preferences ->
+            preferences[KEY_LINE_BREAK_MODE] ?: 0
+        }
+    }
+
     suspend fun getLineBreakMode(context: Context): Int {
-        val preferences = context.widgetDataStore.data.first()
-        return preferences[KEY_LINE_BREAK_MODE] ?: 0
+        return getLineBreakModeFlow(context).first()
     }
 
     suspend fun saveLineBreakMode(context: Context, mode: Int) {
@@ -132,9 +139,15 @@ object DataStoreManager {
         }
     }
 
+    // WidgetBackgroundColor Flow
+    fun getWidgetBackgroundColorFlow(context: Context): Flow<Long> {
+        return context.widgetDataStore.data.map { preferences ->
+            preferences[KEY_WIDGET_BACKGROUND_COLOR] ?: 0L
+        }
+    }
+
     suspend fun getWidgetBackgroundColor(context: Context): Long {
-        val preferences = context.widgetDataStore.data.first()
-        return preferences[KEY_WIDGET_BACKGROUND_COLOR] ?: 0L
+        return getWidgetBackgroundColorFlow(context).first()
     }
 
     suspend fun saveWidgetBackgroundColor(context: Context, color: Long) {
@@ -143,9 +156,15 @@ object DataStoreManager {
         }
     }
 
+    // WidgetTextColor Flow
+    fun getWidgetTextColorFlow(context: Context): Flow<Long> {
+        return context.widgetDataStore.data.map { preferences ->
+            preferences[KEY_WIDGET_TEXT_COLOR] ?: 0xFFFFFFFFL
+        }
+    }
+
     suspend fun getWidgetTextColor(context: Context): Long {
-        val preferences = context.widgetDataStore.data.first()
-        return preferences[KEY_WIDGET_TEXT_COLOR] ?: 0xFFFFFFFFL
+        return getWidgetTextColorFlow(context).first()
     }
 
     suspend fun saveWidgetTextColor(context: Context, color: Long) {
@@ -154,9 +173,15 @@ object DataStoreManager {
         }
     }
 
+    // SelectedFontId Flow
+    fun getSelectedFontIdFlow(context: Context): Flow<String> {
+        return context.widgetDataStore.data.map { preferences ->
+            preferences[KEY_SELECTED_FONT_ID] ?: "serif"
+        }
+    }
+
     suspend fun getSelectedFontId(context: Context): String {
-        val preferences = context.widgetDataStore.data.first()
-        return preferences[KEY_SELECTED_FONT_ID] ?: "serif"
+        return getSelectedFontIdFlow(context).first()
     }
 
     suspend fun saveSelectedFontId(context: Context, fontId: String) {
@@ -165,16 +190,22 @@ object DataStoreManager {
         }
     }
 
-    suspend fun getCustomFontPaths(context: Context): List<String> {
-        val preferences = context.widgetDataStore.data.first()
-        val json = preferences[KEY_CUSTOM_FONT_PATHS] ?: "[]"
-        return try {
-            org.json.JSONArray(json).let { arr ->
-                (0 until arr.length()).map { arr.getString(it) }
+    // CustomFontPaths Flow
+    fun getCustomFontPathsFlow(context: Context): Flow<List<String>> {
+        return context.widgetDataStore.data.map { preferences ->
+            val json = preferences[KEY_CUSTOM_FONT_PATHS] ?: "[]"
+            try {
+                org.json.JSONArray(json).let { arr ->
+                    (0 until arr.length()).map { arr.getString(it) }
+                }
+            } catch (e: Exception) {
+                emptyList()
             }
-        } catch (e: Exception) {
-            emptyList()
         }
+    }
+
+    suspend fun getCustomFontPaths(context: Context): List<String> {
+        return getCustomFontPathsFlow(context).first()
     }
 
     suspend fun saveCustomFontPaths(context: Context, paths: List<String>) {
@@ -197,9 +228,15 @@ object DataStoreManager {
         saveCustomFontPaths(context, currentPaths)
     }
 
+    // UpdateIntervalHours Flow
+    fun getUpdateIntervalHoursFlow(context: Context): Flow<Float> {
+        return context.widgetDataStore.data.map { preferences ->
+            preferences[KEY_UPDATE_INTERVAL_HOURS]?.toFloatOrNull() ?: 1f
+        }
+    }
+
     suspend fun getUpdateIntervalHours(context: Context): Float {
-        val preferences = context.widgetDataStore.data.first()
-        return preferences[KEY_UPDATE_INTERVAL_HOURS]?.toFloatOrNull() ?: 1f
+        return getUpdateIntervalHoursFlow(context).first()
     }
 
     suspend fun saveUpdateIntervalHours(context: Context, hours: Float) {

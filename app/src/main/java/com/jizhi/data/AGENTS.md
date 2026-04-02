@@ -6,6 +6,21 @@
 
 数据层负责本地存储（Room）、远程API调用（Retrofit）、数据模型定义，是应用的核心业务数据来源。
 
+## 代码结构
+
+```
+data/
+├── local/           # Room 实体、DAO、DataStore
+│   ├── SentenceEntity.kt, SentenceDao.kt, JiZhiDatabase.kt
+│   └── WidgetSentenceDataStore.kt, DataStoreManager.kt
+├── remote/         # Retrofit API
+│   ├── SentenceResponse.kt, JinrishiciApiService.kt
+│   └── JinrishiciClient.kt
+├── PoemType.kt     # 800+ 词牌名检测
+├── PoemFormatter.kt
+└── WidgetPreferences.kt
+```
+
 ## WHERE TO LOOK
 
 | 任务 | 文件 |
@@ -27,7 +42,6 @@
 - 实体类使用 `@Entity(tableName = "xxx")`
 - 主键使用 `@PrimaryKey`，类型为 `String` (API返回ID)
 - 字段使用 `@ColumnInfo(name = "xxx")` 映射列名
-- 继承 `Serializable` 或使用 `typeConverters` 处理复杂类型
 
 ### DataStore 缓存
 - Widget 缓存使用 `DataStoreManager.getWidgetCacheData()`
@@ -42,7 +56,7 @@
 ### 诗词格式化
 - `PoemFormatter.formatContent()` 处理原文换行
 - `PoemFormatter.formatTranslation()` 处理译文格式化
-- 检测换行模式：`LineBreakMode` (DEFAULT/AUTO_PUNCTUATION/FORCE_PUNCTUATION)
+- 换行模式：`LineBreakMode` (DEFAULT/AUTO_PUNCTUATION/FORCE_PUNCTUATION)
 
 ## ANTI-PATTERNS
 

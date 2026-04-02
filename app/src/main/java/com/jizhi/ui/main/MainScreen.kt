@@ -1,5 +1,6 @@
 package com.jizhi.ui.main
 
+import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -53,23 +55,50 @@ import com.jizhi.data.PoemFormatter
 import com.jizhi.data.WidgetPreferences
 import com.jizhi.data.local.SentenceEntity
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.collectLatest
 
-/**
- * 主页面内容
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     viewModel: MainViewModel,
-    onHistoryClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    fromWidget: Boolean = false
+    fromWidget: Boolean = false,
+    mainActivity: MainActivity? = null,
+    onNavigateToHistory: () -> Unit = {},
+    onNavigateToSettings: () -> Unit = {},
+    onNavigateToDetail: (String) -> Unit = {}
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
-    // 根据入口类型加载数据
-    LaunchedEffect(fromWidget) {
-        viewModel.loadTodaySentence(fromWidget = fromWidget)
+    val shouldLoadFromWidget = fromWidget || (mainActivity?.pendingWidgetLaunch == true)
+
+    LaunchedEffect(shouldLoadFromWidget) {
+        if (shouldLoadFromWidget) {
+            viewModel.processIntent(
+                MainIntent.LoadTodaySentence(
+                    fromWidget = true,
+                    onWidgetLoadComplete = { mainActivity?.resetWidgetLaunch() }
+                )
+            )
+        } else {
+            viewModel.processIntent(MainIntent.LoadTodaySentence(fromWidget = false))
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.sideEffect.collectLatest { effect ->
+            when (effect) {
+                is MainSideEffect.NavigateToDetail -> onNavigateToDetail(effect.sentenceId)
+                is MainSideEffect.NavigateToHistory -> onNavigateToHistory()
+                is MainSideEffect.NavigateToSettings -> onNavigateToSettings()
+                is MainSideEffect.ShowToast -> Toast.makeText(
+                    context,
+                    effect.message,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 
     Scaffold(
@@ -77,20 +106,13 @@ fun MainScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_bar_title)) },
                 actions = {
-                    val isFavorite = when (uiState) {
-                        is MainUiState.Success -> (uiState as MainUiState.Success).sentence.isFavorite
-                        is MainUiState.WidgetSentence -> (uiState as MainUiState.WidgetSentence).isFavorite
-                        else -> false
-                    }
-                    val canToggleFavorite = uiState is MainUiState.Success
-
                     val heartColor by animateColorAsState(
-                        targetValue = if (isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        targetValue = if (state.isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         label = "heartColor"
                     )
 
                     val heartScale by animateFloatAsState(
-                        targetValue = if (isFavorite) 1.2f else 1f,
+                        targetValue = if (state.isFavorite) 1.2f else 1f,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessLow
@@ -98,19 +120,23 @@ fun MainScreen(
                         label = "heartScale"
                     )
 
+                    val canToggleFavorite = state.sentence != null && !state.isLoading
+
                     IconButton(
-                        onClick = { viewModel.toggleFavorite() },
+                        onClick = { viewModel.processIntent(MainIntent.ToggleFavorite) },
                         enabled = canToggleFavorite
                     ) {
                         Icon(
-                            imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            imageVector = if (state.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                             contentDescription = stringResource(R.string.content_description_favorite),
                             tint = if (canToggleFavorite) heartColor else heartColor.copy(alpha = 0.5f),
                             modifier = Modifier.scale(heartScale)
                         )
                     }
 
-                    IconButton(onClick = onSettingsClick) {
+                    IconButton(
+                        onClick = { viewModel.processIntent(MainIntent.NavigateToSettings) }
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = stringResource(R.string.content_description_settings),
@@ -118,7 +144,9 @@ fun MainScreen(
                         )
                     }
 
-                    IconButton(onClick = onHistoryClick) {
+                    IconButton(
+                        onClick = { viewModel.processIntent(MainIntent.NavigateToHistory) }
+                    ) {
                         Icon(
                             imageVector = Icons.Default.History,
                             contentDescription = stringResource(R.string.content_description_history),
@@ -137,36 +165,30 @@ fun MainScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            when (val state = uiState) {
-                is MainUiState.Loading -> {
+            when {
+                state.isLoading -> {
                     LoadingContent()
                 }
 
-                is MainUiState.Success -> {
-                    SuccessContent(
-                        sentence = state.sentence,
-                        onRefresh = { viewModel.refresh() },
-                        onSentenceClick = { viewModel.showDetail(state.sentence) }
-                    )
-                }
-
-                is MainUiState.WidgetSentence -> {
-                    WidgetSentenceContent(
-                        widgetSentence = state,
-                        onRefresh = { viewModel.refresh() },
-                        onSentenceClick = { viewModel.showWidgetDetail(state) }
-                    )
-                }
-
-                is MainUiState.Error -> {
+                state.error != null -> {
                     ErrorContent(
-                        message = state.message,
-                        onRetry = { viewModel.refresh() }
+                        message = state.error!!,
+                        onRetry = { viewModel.processIntent(MainIntent.Refresh) }
                     )
                 }
 
-                else -> {
-                    LoadingContent()
+                state.sentence != null -> {
+                    MainContent(
+                        sentence = state.sentence!!,
+                        onRefresh = { viewModel.processIntent(MainIntent.Refresh) },
+                        onSentenceClick = {
+                            viewModel.processIntent(
+                                MainIntent.NavigateToDetail(
+                                    state.sentence!!.id
+                                )
+                            )
+                        }
+                    )
                 }
             }
         }
@@ -185,12 +207,11 @@ private fun LoadingContent() {
 }
 
 @Composable
-private fun SuccessContent(
+private fun MainContent(
     sentence: SentenceEntity,
     onRefresh: () -> Unit,
     onSentenceClick: () -> Unit
 ) {
-    // 获取换行模式并格式化内容
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var lineBreakMode by remember { mutableStateOf<com.jizhi.data.LineBreakMode?>(null) }
@@ -209,7 +230,6 @@ private fun SuccessContent(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 诗词卡片（可点击进入详情）
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -226,9 +246,7 @@ private fun SuccessContent(
                     .padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // 诗词内容 - 主内容，大字体
                 if (lines.size > 1) {
-                    // 多行显示
                     lines.forEach { line ->
                         Text(
                             text = line,
@@ -261,7 +279,6 @@ private fun SuccessContent(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 标题信息 - 副内容，小字体，浅色
                 Text(
                     text = sentence.title,
                     fontSize = 18.sp,
@@ -313,118 +330,6 @@ private fun ErrorContent(
         Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = onRetry) {
             Text(stringResource(R.string.retry_button))
-        }
-    }
-}
-
-/**
- * 小组件数据内容组件（无数据库记录时直接显示）
- */
-@Composable
-fun WidgetSentenceContent(
-    widgetSentence: MainUiState.WidgetSentence,
-    onRefresh: () -> Unit,
-    onSentenceClick: () -> Unit
-) {
-    // 获取换行模式并格式化内容
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = rememberCoroutineScope()
-    var lineBreakMode by remember { mutableStateOf<com.jizhi.data.LineBreakMode?>(null) }
-    LaunchedEffect(Unit) {
-        lineBreakMode = scope.async {
-            WidgetPreferences(context).getLineBreakMode()
-        }.await()
-    }
-    val formattedContent = remember(widgetSentence.content, lineBreakMode) {
-        lineBreakMode?.let { mode ->
-            PoemFormatter.format(widgetSentence.content, mode)
-        } ?: widgetSentence.content
-    }
-    val lines = remember(formattedContent) { PoemFormatter.splitLines(formattedContent) }
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // 小组件数据卡片（可点击进入详情）
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onSentenceClick),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (lines.size > 1) {
-                    // 多行显示
-                    lines.forEach { line ->
-                        Text(
-                            text = line,
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 48.sp,
-                            fontFamily = FontFamily.Serif,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                } else {
-                    Text(
-                        text = formattedContent,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 48.sp,
-                        fontFamily = FontFamily.Serif,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                HorizontalDivider(
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = widgetSentence.title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = stringResource(R.string.format_dynasty_author, widgetSentence.dynasty, widgetSentence.author),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Button(
-            onClick = onRefresh,
-            modifier = Modifier
-                .height(52.dp)
-                .widthIn(min = 120.dp),
-            shape = RoundedCornerShape(26.dp)
-        ) {
-            Text(stringResource(R.string.refresh_button))
         }
     }
 }
