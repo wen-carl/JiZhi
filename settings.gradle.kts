@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "JiZhi"
 include(":app")
+include(":core:model")

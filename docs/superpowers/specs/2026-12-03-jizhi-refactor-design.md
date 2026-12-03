@@ -53,6 +53,8 @@
 | P19 | **高** | **CI 产出的 APK 版本号恒为 `00.00.01`** | `release-on-push.yml` 用默认 `fetch-depth: 1`，`git describe --tags` 在浅克隆中失败 → 回落 `0.00.00` → `versionName` 永远算成 `00.00.01` |
 | P20 | **中** | `release.yml` **先构建后解码 keystore**，且 secrets 从未被消费 | 原步骤顺序 4=构建、5=解码；且解码产物是 `app/release.keystore`，而构建脚本读的是硬编码 `../jks/jz.jks` → **两个 workflow 的 secrets 全部空转** |
 | P21 | **低** | changelog 多行输出破坏 `$GITHUB_OUTPUT` | `echo "changelog=$CHANGELOG"` 单行 echo 遇到换行会被解析成多条输出，Release body 丢失内容。需用 heredoc 语法 `changelog<<EOF` |
+| P22 | **中** | **7 个词牌名与诗名同形，「标题=词牌名即判词」会误伤诗** | 实测词牌库中含 `春晓` `相思` `出塞` `梅花` `春风` `塞下曲` `长歌行` —— 它们**确实是真词牌**，不能从库中删除，但《春晓》等同名诗的正文句式整齐，若按"标题等于词牌名"判词，这些诗会被按词的排版渲染 |
+| P23 | **中** | 构建内存配额超出本机承受 | `org.gradle.jvmargs=-Xmx8192m`（8 GB）叠加 Kotlin 编译 daemon 与 KSP worker，同时启动时物理内存耗尽、swap 打满，表现为构建长时间 0% CPU 且无任何输出 |
 
 ### 1.4 API 契约（实测）
 
@@ -216,25 +218,25 @@ flowchart LR
 4. `variants` 为**有向一对多**的别名映射，键必须是 `titles` 中的元素
 5. 原有 `CI_TITLES_MULTI` 的 145 条「词牌·副标题」→ **拆出裸词牌并入 `titles`**，副标题部分丢弃（判定不需要）
 
-**判定逻辑**（`PoemTypeDetector`，修 P6）：
+**判定逻辑**（`PoemTypeDetector`，修 P6 / P22）：
 
 ```kotlin
-class PoemTypeDetector(private val titles: Set<String>,
-                       private val variants: Map<String, Set<String>>) {
-
-    fun detect(title: String, content: String): PoemType {
-        val clean = title.trim()
-        // 规则1：标题等于词牌名，或以「词牌名 + 分隔符」开头 → 词
-        if (matchesCiTitle(clean)) return PoemType.CI
-        // 规则2：正文句长方差 > 2 且行数 ≥ 2 → 词
-        if (hasVaryingLineLength(content)) return PoemType.CI
-        return PoemType.POEM
-    }
+fun detect(title: String, content: String = ""): PoemType {
+    val clean = title.trim()
+    // 规则1：标题以「词牌名 + 分隔符」开头 → 词
+    if (matchesCiTitleWithSeparator(clean)) return PoemType.CI
+    // 规则2：正文句长参差（极差 > 2）且行数 ≥ 2 → 词
+    if (hasVaryingLineLength(content)) return PoemType.CI
+    // 规则3：标题完全等于词牌名 → 词
+    //       但正文句式整齐时不生效：避免误伤「春晓」「相思」等同形诗名
+    if (clean in ciTitles.allNames && !hasUniformLineLength(content)) return PoemType.CI
+    return PoemType.POEM
 }
 ```
 
-- `matchesCiTitle`：标题**等于**某词牌名 → CI（**这是对 P6 的关键修正**：不再要求标题带 `·`）
-- 也匹配「词牌名 + `·` / 空格 / `（` / `《`」
+- **规则1 是最可靠的判据**：API 对词一律返回「词牌·首句」形态（如实测 `title="好事近·帘外五更风"`）
+- **规则2** 是辅助判据：词句长短不一，诗每句字数相同
+- **规则3 的"整齐否决"是修 P22 的关键**：`春晓`/`相思`/`出塞`/`梅花`/`春风`/`塞下曲`/`长歌行` 既是词牌名也是诗名，正文句式整齐时判诗才正确
 - 别名走同一套：别名同样是独立词牌名，先查 `titles`，再查 `variants` 的键
 
 **消除 O(n) 遍历**：现有实现是 `for (ciTitle in ALL_CI_TITLES)` 逐个 `startsWith`，1356 次字符串比较。新实现预计算**按长度分桶**的 `Map<Int, Set<String>>`，只对 `title` 可能的 1..6 个长度做匹配。
@@ -524,7 +526,7 @@ Fake 数据源（手写假实现，不用 MockK），覆盖 3 条关键路径：
 | P3 | 扁平去重集合 | 单测断言 `titles` 零重复 |
 | P4 | 补齐 38 项 | 单测断言 38 项全部存在 |
 | P5 | 精确 span 高亮 | 单测：短句在含标点全文中的 range 精确到字符 |
-| P6 | 标题等于词牌名即判 CI | 单测：`detect("好事近", ...)` == CI |
+| P6 | 判定逻辑修正（规则1/2/3 三级，规则3 带整齐否决） | 单测：`detect("好事近·xxx", ...)` == CI；`detect("春晓", 整齐正文)` == POEM |
 | P7 | CompositionLocal 字体 | UI 测试：选字体后主屏文本字体变化 |
 | P8 | 删除 hashCode 键与 WidgetConfig | 代码审查：无 `hashCode()` 作配置键 |
 | P9 | 移除 AppCompatDelegate 死代码 | 代码审查 + API 24 设备切换语言生效 |
@@ -536,6 +538,8 @@ Fake 数据源（手写假实现，不用 MockK），覆盖 3 条关键路径：
 | P15 | `LineFormatter` 唯一实现 | 代码审查：无重复换行逻辑 |
 | P16 | 单测 + UI 测试 + CI emulator | 四关全绿 |
 | P17 | 删 `isFromWidget` | 代码审查 |
+| P22 | 判定规则3 加「句式整齐则否决」 | 单测：`detect("春晓", "春眠不觉晓，处处闻啼鸟。\n夜来风雨声，花落知多少。")` == POEM |
+| P23 | 收敛 gradle.properties 内存配额 | 本地构建不再出现 0% CPU 长时间无输出 |
 
 ---
 
@@ -547,6 +551,15 @@ Fake 数据源（手写假实现，不用 MockK），覆盖 3 条关键路径：
 | **0.5 工具链升级** | Kotlin / Compose BOM / AGP / 依赖库升到当前稳定版（**先于重构**，避免新写的 Compose 代码二次返工）；独立 PR | 升级后 `assembleDebug` + `testDebugUnitTest` 绿，现有功能行为不变 |
 
 #### 阶段 0.5 目标版本（均为已核实的最新稳定版）
+
+> **执行结论（2026-12-03）**：本轮**不做**工具链升级，工具链维持已验证可构建的组合
+> （AGP 8.13.0 / Gradle 8.13 / Kotlin 2.0.21 / Compose BOM 2024.10.01）。
+> 原因：AGP 9 强制启用新的 build DSL（`ApplicationExtension` / `compilerOptions` /
+> `onVariants`），与现有构建脚本不兼容；而 `core-ktx 1.19+` 等新库又要求 AGP 9.1+，
+> 两者绑定。迁移 AGP 9 需连带处理 DSL 迁移 + Compose 1.9/1.10 的 API 变更，
+> 与"重构业务代码"正交，故拆为独立专项（见 §9 阶段 5）。
+>
+> 下表保留为该专项的目标版本参考。
 
 | 库 | 当前 | 目标 | 备注 |
 |---|---|---|---|
@@ -566,12 +579,12 @@ Fake 数据源（手写假实现，不用 MockK），覆盖 3 条关键路径：
 | Gson | 2.11.0 | **移除** | 换 `kotlinx-serialization-json` 1.13.0 |
 | coroutines | 1.8.1 | **1.11.0** | 新增 `kotlinx-coroutines-test` 1.11.0 |
 | DataStore | 1.1.1 | **1.3.0** | |
-| core-ktx / appcompat / material | 1.13.1 / 1.7.0 / 1.12.0 | **1.19.1 / 1.8.0 / 1.14.0** | |
+| core-ktx / appcompat / material | 1.13.1 / 1.7.0 / 1.12.0 | **1.19.1 / 1.8.0 / 1.14.0** | ⚠️ 这三个库要求 AGP 9.1+，与"不升 AGP 9"冲突，需同步取舍 |
 | activity-compose | 1.9.0 | **1.13.0** | |
 | startup | 1.1.1 | **1.2.0** | |
 | androidx-junit | 1.2.1 | **1.3.0** | |
 | composeTesting（独立版本号） | 1.6.8 | **删除该版本引用** | 改由 Compose BOM 统一管理 |
-| **新增** | — | **turbine 1.2.1**、**room-testing 2.8.5**、**kotlinx-coroutines-test 1.11.0** | 测试基建 |
+| **新增** | — | **turbine 1.2.1**、**room-testing**、**kotlinx-coroutines-test** | 测试基建 |
 
 **升级节奏**：分 A/B/C 三步，每步跑 `assembleDebug` + `testDebugUnitTest` 验证后才进下一步——
 A. androidx 库全家桶 → B. Kotlin + KSP → C. 序列化换栈（kotlinx-serialization + Retrofit 3 + OkHttp 5）。

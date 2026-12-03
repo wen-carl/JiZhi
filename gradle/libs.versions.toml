@@ -1,5 +1,9 @@
 [versions]
 # Android Gradle Plugin
+# 保持 8.x 线：AGP 9 强制启用新的 build DSL（ApplicationExtension /
+# compilerOptions / onVariants），与现有构建脚本不兼容；
+# 且 core-ktx 1.19+ 等新库要求 AGP 9.1+。
+# AGP 9 迁移留作独立专项，见方案文档 §9
 agp = "8.13.0"
 
 # Kotlin
@@ -45,6 +49,9 @@ gson = "2.11.0"
 # Coroutines
 coroutines = "1.8.1"
 
+# Serialization
+kotlinxSerialization = "1.7.3"
+
 # Glance
 glance = "1.1.0"
 
@@ -53,6 +60,7 @@ junit = "4.13.2"
 junitExt = "1.2.1"
 espresso = "3.6.1"
 composeTesting = "1.6.8"
+turbine = "1.2.1"
 
 [libraries]
 # AndroidX Core
@@ -105,6 +113,9 @@ okhttp-logging-interceptor = { group = "com.squareup.okhttp3", name = "logging-i
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 
+# Serialization
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+
 # Glance
 glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
 glance-material3 = { group = "androidx.glance", name = "glance-material3", version.ref = "glance" }
@@ -113,13 +124,24 @@ glance-material3 = { group = "androidx.glance", name = "glance-material3", versi
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitExt" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }
-androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4", version.ref = "composeTesting" }
-androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling", version.ref = "composeTesting" }
-androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest", version.ref = "composeTesting" }
+androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
+
+# Room 测试
+androidx-room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }
+
+# Flow 断言
+turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
+
+# Coroutines 测试
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
