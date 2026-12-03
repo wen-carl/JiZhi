@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -50,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.core.model.HighlightedSegment
+import com.jizhi.core.model.TextHighlighter
 import com.jizhi.core.model.LineBreakMode
 import com.jizhi.ui.theme.LocalAppFontFamily
 import com.jizhi.core.model.CiTitlesLoader
@@ -62,6 +65,8 @@ import com.jizhi.core.data.db.SentenceEntity
 import kotlinx.coroutines.flow.collectLatest
 import com.jizhi.core.model.Highlighter
 import com.jizhi.core.model.LineFormatter
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.BorderStroke
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -119,7 +124,7 @@ fun DetailScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = Color.Transparent
                 )
             )
         }
@@ -198,9 +203,16 @@ private fun DetailContent(
                 .padding(horizontal = 16.dp),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            elevation = CardDefaults.cardElevation(
+                defaultElevation = 0.dp,
+                pressedElevation = 0.dp
+            ),
+            border = BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.outlineVariant
+            ),
         ) {
             Column(
                 modifier = Modifier
@@ -266,9 +278,13 @@ private fun DetailContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant
                 )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -300,16 +316,20 @@ private fun DetailContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant
                 )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "推荐理由",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -327,9 +347,13 @@ private fun DetailContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant
                 )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -373,14 +397,15 @@ private fun PoemContent(
         modifier = modifier.fillMaxWidth()
     ) {
         originLines.forEach { line ->
-            // 换行规则统一由 LineFormatter 实现，此处不再重复一份
-            val segments = LineFormatter.split(
-                LineFormatter.format(line, lineBreakMode)
-            )
+            // 先在整行上定位短句，再切分 —— 切分后的片段比短句短，
+            // 拿短句去片段里找必然失配，高亮就完全不出现
+            val segments = remember(line, highlightedContent, lineBreakMode) {
+                TextHighlighter.splitSegments(line, highlightedContent, lineBreakMode)
+            }
 
             segments.forEach { segment ->
                 Text(
-                    text = buildAnnotatedStringWithHighlight(segment, highlightedContent),
+                    text = highlightStyle(segment),
                     fontSize = 24.sp,
                     fontFamily = LocalAppFontFamily.current,
                     textAlign = TextAlign.Center,
@@ -403,15 +428,13 @@ private fun CiContent(
     Column(modifier = modifier.fillMaxWidth()) {
         originLines.forEach { line ->
             // 词以标点为界分行是固有排版；其余两档换行模式同样走 LineFormatter
-            val segments = if (lineBreakMode == LineBreakMode.DEFAULT) {
-                LineFormatter.splitByPunctuation(line)
-            } else {
-                LineFormatter.split(LineFormatter.format(line, lineBreakMode))
+            val segments = remember(line, highlightedContent, lineBreakMode) {
+                TextHighlighter.splitSegments(line, highlightedContent, lineBreakMode)
             }
 
             segments.forEach { segment ->
                 Text(
-                    text = buildAnnotatedStringWithHighlight(segment, highlightedContent),
+                    text = highlightStyle(segment),
                     fontSize = 22.sp,
                     fontFamily = LocalAppFontFamily.current,
                     lineHeight = 36.sp
@@ -426,27 +449,24 @@ private fun CiContent(
 }
 
 /**
- * 构建带高亮的文本
+ * 片段的视觉样式
  *
- * 高亮的是「今日短句」本身，而不是整行加粗。
- * 短句在全文中的位置由 [Highlighter.find] 精确定位
- * （短句的标点与原文可能错位，故用允许标点插入的匹配）。
+ * 高亮的是「今日短句」本身 —— 用主题色 + 加粗双重强调。
+ * 短句在全文中的位置由 [TextHighlighter] 在**整行**上定位后再切分，
+ * 因此这里只需按片段携带的区间着色。
  */
 @Composable
-private fun buildAnnotatedStringWithHighlight(
-    text: String,
-    highlight: String
-): AnnotatedString {
-    if (highlight.isEmpty()) return AnnotatedString(text)
+private fun highlightStyle(segment: HighlightedSegment): AnnotatedString {
+    if (!segment.hasHighlight) return AnnotatedString(segment.text)
 
-    val range = Highlighter.find(text, highlight)
-        ?: return AnnotatedString(text)
-
-    return AnnotatedString.Builder(text).apply {
+    return AnnotatedString.Builder(segment.text).apply {
         addStyle(
-            SpanStyle(fontWeight = FontWeight.Bold),
-            range.first,
-            range.last + 1
+            SpanStyle(
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            ),
+            segment.highlightStart,
+            segment.highlightEnd + 1
         )
     }.toAnnotatedString()
 }

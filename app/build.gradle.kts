@@ -106,6 +106,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            // 没有 keystore.properties 时为 null —— 产出未签名 APK
             signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -115,7 +116,10 @@ android {
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
-            signingConfig = signingConfigs.findByName("release")
+            // debug 必须用 AGP 默认的 debug 签名。
+            // 若跟着 release 走，在缺少 keystore.properties 时会取到 null，
+            // 连 debug 包也变成未签名 —— 那样根本装不上。
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {

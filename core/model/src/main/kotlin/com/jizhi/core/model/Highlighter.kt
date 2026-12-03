@@ -29,12 +29,22 @@ object Highlighter {
         if (text.isEmpty() || highlight.isEmpty()) return null
 
         val pattern = buildPattern(highlight) ?: return null
-        pattern.find(text)?.let { return it.range }
 
-        // 回退：用短句开头若干字匹配，命中范围仍为精确区间
-        if (highlight.length < FALLBACK_LENGTH) return null
-        val shortened = buildPattern(highlight.take(FALLBACK_LENGTH)) ?: return null
-        return shortened.find(text)?.range
+        val match = pattern.find(text) ?: run {
+            // 回退：用短句开头若干字匹配，命中范围仍为精确区间
+            if (highlight.length < FALLBACK_LENGTH) return null
+            val shortened = buildPattern(highlight.take(FALLBACK_LENGTH)) ?: return null
+            shortened.find(text) ?: return null
+        }
+
+        // 正则构造时过滤掉了标点，因此匹配区间不含短句末尾的标点。
+        // 向后扩展把紧随其后的标点纳入区间 ——
+        // 否则短句会被切成「高亮段 + 单独的标点段」，换行时断开。
+        var end = match.range.last
+        while (end + 1 < text.length && !text[end + 1].isLetterOrDigit()) {
+            end++
+        }
+        return match.range.first..end
     }
 
     /**

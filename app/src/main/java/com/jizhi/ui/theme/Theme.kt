@@ -68,8 +68,11 @@ fun JiZhiTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         androidx.compose.runtime.SideEffect {
+            // 不设置 statusBarColor —— MainActivity 已 enableEdgeToEdge()，
+            // 状态栏本应透明以显示页面背景色。强行填成主题色会形成一条
+            // 纯色带，与下方内容硬边分割，显得突兀。
+            // 这里只切换状态栏图标的明暗。
             val window = view.context.findActivity()?.window ?: return@SideEffect
-            window.statusBarColor = colorScheme.primary.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkTheme
         }
     }

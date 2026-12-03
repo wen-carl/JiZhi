@@ -70,6 +70,10 @@ import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.OutlinedIconButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,7 +134,7 @@ fun HistoryScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = Color.Transparent
                 )
             )
         }
@@ -341,21 +345,25 @@ fun SentenceCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp,
-            pressedElevation = 4.dp
-        )
+            defaultElevation = 0.dp,
+            pressedElevation = 0.dp
+        ),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant
+        ),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(20.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -366,7 +374,7 @@ fun SentenceCard(
                     text = stringResource(R.string.format_dynasty_author, sentence.dynasty, sentence.author) + stringResource(R.string.format_title, sentence.title),
                     style = MaterialTheme.typography.labelMedium,
                     fontFamily = LocalAppFontFamily.current,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -379,7 +387,7 @@ fun SentenceCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             val formattedContent = remember(sentence.content, lineBreakMode) {
                 LineFormatter.format(sentence.content, lineBreakMode)
@@ -422,44 +430,40 @@ fun SentenceCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onFavoriteClick() }
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                // 收藏是主操作 —— 用填充态图标按钮，状态一目了然
+                FilledTonalIconButton(
+                    onClick = onFavoriteClick,
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = if (sentence.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = if (sentence.isFavorite) stringResource(R.string.favorite_already) else stringResource(R.string.favorite_add),
                         tint = heartColor,
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(18.dp)
                             .scale(scale)
                     )
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onWidgetClick() }
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                // 更新到小组件是次要操作 —— 描边按钮
+                OutlinedIconButton(
+                    onClick = onWidgetClick,
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Widgets,
                         contentDescription = stringResource(R.string.update_to_widget),
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                        modifier = Modifier.size(20.dp)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
 

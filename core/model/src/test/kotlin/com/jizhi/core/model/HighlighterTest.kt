@@ -13,7 +13,7 @@ class HighlighterTest {
         val range = Highlighter.find(text, "帘外五更风，消受晓寒时节。")
 
         assertNotNull(range)
-        assertEquals("帘外五更风，消受晓寒时节", text.substring(range!!.first, range.last + 1))
+        assertEquals("帘外五更风，消受晓寒时节。", text.substring(range!!.first, range.last + 1))
     }
 
     @Test
@@ -22,7 +22,7 @@ class HighlighterTest {
         val range = Highlighter.find(text, "帘外五更风，消受晓寒时节。")
 
         assertNotNull(range)
-        assertEquals("帘外五更风，消受晓寒时节", text.substring(range!!.first, range.last + 1))
+        assertEquals("帘外五更风，消受晓寒时节。", text.substring(range!!.first, range.last + 1))
         assertTrue(range.first > 0)
     }
 
@@ -32,7 +32,7 @@ class HighlighterTest {
         val range = Highlighter.find(text, "举头望明月，低头思故乡。")
 
         assertNotNull(range)
-        assertEquals("举头望明月，低头思故乡", text.substring(range!!.first, range.last + 1))
+        assertEquals("举头望明月，低头思故乡。", text.substring(range!!.first, range.last + 1))
     }
 
     @Test
