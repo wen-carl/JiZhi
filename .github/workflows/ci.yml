@@ -65,3 +65,55 @@ jobs:
       with:
         name: lint-reports
         path: app/build/reports/lint-results/
+
+  # ============================================
+  #  UI 测试：在无头模拟器上跑 connectedAndroidTest
+  # ============================================
+  ui-test:
+    # 在 Ubuntu 最新版上运行
+    runs-on: ubuntu-latest
+
+    steps:
+    # 1. 检出代码仓库
+    - name: 检出代码仓库
+      uses: actions/checkout@v4
+
+    # 2. 配置 Java 17 (Temurin 发行版)
+    - name: 配置 Java 环境
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+
+    # 3. 配置 Android SDK
+    - name: 配置 Android SDK
+      uses: android-actions/setup-android@v3
+      with:
+        api-level: 34
+
+    # 4. 启用 KVM 加速（否则模拟器慢到超时）
+    - name: 启用 KVM 加速
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+          | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+
+    # 5. 在模拟器上运行 UI 测试
+    - name: 运行 UI 测试
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        target: google_apis
+        arch: x86_64
+        profile: pixel_6
+        disable-animations: true
+        script: ./gradlew connectedDebugAndroidTest --stacktrace
+
+    # 6. 上传测试报告（即使失败也上传）
+    - name: 上传 UI 测试报告
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ui-test-reports
+        path: app/build/reports/androidTests/

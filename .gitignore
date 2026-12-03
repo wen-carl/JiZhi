@@ -45,10 +45,14 @@ captures/
 .idea/libraries
 .idea/caches
 .idea/modules.xml
+.idea/
 
 # Keystore files
 *.jks
 *.keystore
+
+# 本地签名配置（从 keystore.properties.example 复制而来，勿提交）
+keystore.properties
 
 # External native build folder generated in Android Studio 2.2 and later
 .externalNativeBuild/

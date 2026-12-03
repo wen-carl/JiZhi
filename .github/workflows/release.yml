@@ -1,55 +1,156 @@
 name: Android Release
 
-# 触发条件：创建 Release 时自动执行
+# 触发条件：push 到 master 时自动递增版本号、打 tag 并发布 Release
 on:
-  release:
-    types: [created]
+  push:
+    branches: [ master ]
 
 jobs:
-  build-release:
-    # 在 Ubuntu 最新版上运行
+  build-and-release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
-    # 1. 检出代码仓库
-    - name: 检出代码仓库
-      uses: actions/checkout@v4
+      # 1. 检出代码仓库
+      #    fetch-depth: 0 —— versionName 依赖 `git describe --tags`，
+      #    默认的浅克隆会让它失败，版本号恒为 00.00.01
+      - name: 检出代码仓库
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-    # 2. 配置 Java 17
-    - name: 配置 Java 环境
-      uses: actions/setup-java@v4
-      with:
-        distribution: 'temurin'
-        java-version: '17'
+      # 2. 读取上一个 tag
+      - name: Get last tag
+        id: get_tag
+        run: |
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "0.00.00")
+          echo "last_tag=$LAST_TAG" >> $GITHUB_OUTPUT
 
-    # 3. 配置 Android SDK 36
-    - name: 配置 Android SDK
-      uses: android-actions/setup-android@v3
-      with:
-        api-level: 36
+      # 3. 计算下一个 tag
+      - name: Calculate next tag
+        id: next_tag
+        env:
+          LAST_TAG: ${{ steps.get_tag.outputs.last_tag }}
+        run: |
+          # Parse x.y.z format
+          IFS='.' read -r x y z <<< "$LAST_TAG"
+          x=${x:-0}
+          y=${y:-0}
+          z=${z:-0}
 
-    # 4. 构建 Release APK（需要签名配置）
-    - name: 构建 Release APK
-      run: ./gradlew assembleRelease --stacktrace
-      env:
-        # 从 Secrets 获取签名配置
-        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
-        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # Increment z (default)
+          z=$((z + 1))
 
-    # 5. 解码签名文件（如果提供了 base64 编码的 keystore）
-    - name: 解码签名文件
-      if: env.KEYSTORE_BASE64 != ''
-      run: echo "$KEYSTORE_BASE64" | base64 -d > app/release.keystore
+          # Handle overflow (max 99)
+          if [ $z -ge 100 ]; then
+            z=0
+            y=$((y + 1))
+          fi
+          if [ $y -ge 100 ]; then
+            y=0
+            x=$((x + 1))
+          fi
+          if [ $x -ge 100 ]; then
+            x=99
+            y=99
+            z=99
+          fi
 
-    # 6. 上传 APK 到 GitHub Release
-    - name: 上传 Release APK
-      uses: softprops/action-gh-release@v2
-      with:
-        # APK 文件路径
-        files: app/build/outputs/apk/release/app-release.apk
-        draft: false
-        prerelease: false
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Format with leading zeros (2 digits each)
+          NEW_TAG=$(printf "%02d.%02d.%02d" $x $y $z)
+          echo "new_tag=$NEW_TAG" >> $GITHUB_OUTPUT
+          echo "Generated new tag: $NEW_TAG (from $LAST_TAG)"
+
+      # 4. 配置 Java 17
+      - name: 配置 Java 环境
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # 5. 配置 Android SDK 36
+      - name: 配置 Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 36
+
+      # 6. 解码签名文件
+      - name: 解码签名文件
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
+          else
+            echo "::warning::未配置 KEYSTORE_BASE64，将产出未签名 APK"
+          fi
+
+      # 7. 生成签名配置
+      #    构建脚本从根目录的 keystore.properties 读取签名信息，
+      #    这一步让 secrets 第一次真正作用到 APK 签名上
+      - name: 生成签名配置
+        env:
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          printf 'storeFile=release.keystore\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$KEY_STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+
+      # 8. 构建 Release APK
+      - name: 构建 Release APK
+        run: ./gradlew assembleRelease --stacktrace
+
+      # 9. 生成变更日志
+      #    多行输出必须用 heredoc 语法写入 $GITHUB_OUTPUT，
+      #    单行 echo 会因换行破坏输出格式
+      - name: 生成变更日志
+        id: changelog
+        env:
+          LAST_TAG: ${{ steps.get_tag.outputs.last_tag }}
+        run: |
+          CHANGELOG=$(git log "$LAST_TAG..HEAD" --pretty=format:"- %s (%h)" 2>/dev/null \
+            || git log --pretty=format:"- %s (%h)" -n 50)
+
+          # Truncate if too long
+          if [ ${#CHANGELOG} -gt 5000 ]; then
+            CHANGELOG="${CHANGELOG:0:5000}"
+            CHANGELOG="$CHANGELOG..."
+          fi
+
+          {
+            echo "changelog<<CHANGELOG_EOF"
+            echo "$CHANGELOG"
+            echo "CHANGELOG_EOF"
+          } >> $GITHUB_OUTPUT
+
+      # 10. 创建 GitHub Release
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.next_tag.outputs.new_tag }}
+          name: Release ${{ steps.next_tag.outputs.new_tag }}
+          body: |
+            ## Changes in this release
+
+            ${{ steps.changelog.outputs.changelog }}
+
+            ## Download
+
+            Download the APK from the Assets section.
+          files: app/build/outputs/apk/release/app-release.apk
+          draft: false
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 11. 创建并推送 tag
+      - name: 创建并推送 tag
+        env:
+          NEW_TAG: ${{ steps.next_tag.outputs.new_tag }}
+        run: |
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git tag "$NEW_TAG"
+          git push origin "$NEW_TAG"

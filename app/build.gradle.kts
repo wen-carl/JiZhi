@@ -1,4 +1,5 @@
 import java.time.Instant
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -7,6 +8,23 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
 }
+
+// ========== 签名配置 ==========
+
+// 签名信息一律来自根目录的 keystore.properties（该文件不入库，见 .gitignore）。
+// 本地构建：cp keystore.properties.example keystore.properties 后填入实际值。
+// CI 构建：由 workflow 从 secrets 生成 keystore.properties。
+// 两者都缺失时：release 产出未签名 APK，debug 使用默认 debug 签名。
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+}
+val releaseStoreFile = keystoreProps.getProperty("storeFile")
+    ?.takeIf { it.isNotBlank() }
+    ?.let { rootProject.file(it) }
+    ?.takeIf { it.exists() }
 
 // ========== 版本号计算 ==========
 
@@ -58,7 +76,7 @@ val versionCodeProvider = provider {
 
 android {
     namespace = "com.jizhi"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.jizhi"
@@ -74,18 +92,20 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file("../jks/jz.jks")
-            storePassword = "***REMOVED***"
-            keyAlias = "JiZhi"
-            keyPassword = "***REMOVED***"
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -94,7 +114,7 @@ android {
         debug {
             isMinifyEnabled = false
             applicationIdSuffix = ".debug"
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
@@ -118,7 +138,7 @@ android {
         }
     }
     lint {
-        abortOnError = false
+        abortOnError = true
         warningsAsErrors = false
     }
 }
