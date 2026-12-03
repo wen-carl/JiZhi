@@ -32,8 +32,16 @@ class DefaultSentenceRepository @Inject constructor(
             val response = apiService.getSentence(token)
 
             if (response.status == "success" && response.data != null) {
-                // 保存到数据库
-                val entity = response.data!!.toEntity()
+                // 保存到数据库。
+                // insert 是 REPLACE 语义，会删旧行再插新行 ——
+                // 必须先取出旧行，把收藏标记与原 createdAt 带过来，
+                // 否则每次拉取今日句都会抹掉用户的收藏。
+                val data = response.data!!
+                val existing = sentenceDao.getSentenceById(data.id)
+                val entity = data.toEntity().copy(
+                    createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+                    isFavorite = existing?.isFavorite ?: false
+                )
                 sentenceDao.insert(entity)
 
                 Result.success(response)

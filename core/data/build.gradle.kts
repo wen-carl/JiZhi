@@ -64,6 +64,9 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging.interceptor)
 
+    // Material 官方色彩算法（HCT）—— 仅 theme/TonalSchemeBuilder 使用
+    implementation(libs.material)
+
     // Serialization
     implementation(libs.kotlinx.serialization.json)
 

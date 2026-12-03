@@ -1,6 +1,7 @@
 package com.jizhi.ui.detail
 
 import androidx.compose.animation.animateColorAsState
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +77,11 @@ fun DetailScreen(
         viewModel.sideEffect.collectLatest { effect ->
             when (effect) {
                 is DetailSideEffect.NavigateBack -> onNavigateBack()
+                is DetailSideEffect.ShowToast -> Toast.makeText(
+                    context,
+                    effect.message,
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }

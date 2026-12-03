@@ -1,15 +1,13 @@
 package com.jizhi.ui.theme
 
-import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -21,24 +19,21 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.core.view.WindowCompat
 import com.jizhi.LocaleManager
+import com.jizhi.core.data.theme.TonalSchemeBuilder
+import com.jizhi.core.model.PaletteId
+import com.jizhi.core.model.PresetPalettes
+import com.jizhi.core.model.ThemeMode
 import com.jizhi.ui.findActivity
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-)
-
+/**
+ * 应用主题
+ *
+ * @param themeConfig 主题配置（亮暗模式 + 配色）
+ * @param fontFamily 应用级字体
+ */
 @Composable
 fun JiZhiTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    themeConfig: ThemeConfig = ThemeConfig.DEFAULT,
     fontFamily: FontFamily = FontFamily.Serif,
     content: @Composable () -> Unit
 ) {
@@ -58,13 +53,18 @@ fun JiZhiTheme(
         }
     }
 
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(localeContext) else dynamicLightColorScheme(localeContext)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    val darkTheme = when (themeConfig.mode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
     }
+
+    val colorScheme = resolveColorScheme(
+        themeConfig = themeConfig,
+        dark = darkTheme,
+        localeContext = localeContext
+    )
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         androidx.compose.runtime.SideEffect {
@@ -80,5 +80,37 @@ fun JiZhiTheme(
             typography = Typography,
             content = content
         )
+    }
+}
+
+/**
+ * 按配置解析出实际的配色
+ *
+ * - 跟随壁纸：Material You 动态取色（Android 12+），其余系统回落到派生色
+ * - 预设 / 自定义：由 tonal 算法从种子色派生
+ */
+@Composable
+private fun resolveColorScheme(
+    themeConfig: ThemeConfig,
+    dark: Boolean,
+    localeContext: android.content.Context
+): ColorScheme {
+    val useDynamic = themeConfig.palette == PaletteId.WALLPAPER &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    if (useDynamic) {
+        return if (dark) dynamicDarkColorScheme(localeContext)
+        else dynamicLightColorScheme(localeContext)
+    }
+
+    val seeds = PresetPalettes.seedsOf(themeConfig.palette)
+        ?: themeConfig.customSeeds
+
+    val palette = remember(seeds, dark) {
+        TonalSchemeBuilder.build(seeds, dark)
+    }
+
+    return remember(palette, dark) {
+        ColorSchemeMapper.toColorScheme(palette, dark)
     }
 }

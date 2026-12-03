@@ -1,9 +1,14 @@
 package com.jizhi.ui.setting
 
+import com.jizhi.core.model.PaletteId
+import com.jizhi.core.model.ThemeMode
+
 sealed class SettingIntent {
     data object LoadSettings : SettingIntent()
     data class UpdateInterval(val hours: Float) : SettingIntent()
     data class UpdateHistoryKeepCount(val count: Int) : SettingIntent()
+    data class UpdateThemeMode(val mode: ThemeMode) : SettingIntent()
+    data class UpdateThemePalette(val palette: PaletteId) : SettingIntent()
     data class UpdateLineBreakMode(val mode: Int) : SettingIntent()
     data class UpdateBackgroundColor(val color: Int, val name: String) : SettingIntent()
     data class UpdateTextColor(val color: Int, val name: String) : SettingIntent()
@@ -15,6 +20,10 @@ sealed class SettingIntent {
     data object HideIntervalSheet : SettingIntent()
     data object ShowKeepCountSheet : SettingIntent()
     data object HideKeepCountSheet : SettingIntent()
+    data object ShowThemeModeSheet : SettingIntent()
+    data object HideThemeModeSheet : SettingIntent()
+    data object ShowThemePaletteSheet : SettingIntent()
+    data object HideThemePaletteSheet : SettingIntent()
     data object ShowLineBreakSheet : SettingIntent()
     data object HideLineBreakSheet : SettingIntent()
     data object ShowColorSheet : SettingIntent()

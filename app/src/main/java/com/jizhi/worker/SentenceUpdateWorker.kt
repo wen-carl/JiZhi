@@ -19,6 +19,7 @@ import com.jizhi.core.data.db.SentenceEntity
 import com.jizhi.core.data.remote.JinrishiciApiService
 import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.remote.SentenceData
+import com.jizhi.core.data.remote.toEntity
 import com.jizhi.core.model.UpdateIntervalOptions
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import dagger.assisted.Assisted
@@ -148,18 +149,9 @@ class SentenceUpdateWorker @AssistedInject constructor(
         // createdAt 也会被刷新到最新，从而挤掉历史保留窗口里的旧记录。
         val existing = dao.getSentenceById(data.id)
 
-        val entity = SentenceEntity(
-            id = data.id,
-            content = data.content,
-            originContentList = data.origin?.content ?: emptyList(),
-            translateList = data.origin?.translate ?: emptyList(),
-            popularity = data.popularity,
-            title = data.origin?.title ?: "",
-            dynasty = data.origin?.dynasty ?: "",
-            author = data.origin?.author ?: "",
-            matchTags = data.matchTags?.joinToString(",") ?: "",
-            recommendedReason = data.recommendedReason,
-            cacheAt = data.cacheAt,
+        // 复用统一映射 —— 否则 Worker 写入的朝代带「代」字（【宋代】）
+        // 而 App 内拉取的是【宋】，同一首诗在历史列表里会显示两种写法
+        val entity = data.toEntity().copy(
             createdAt = existing?.createdAt ?: System.currentTimeMillis(),
             isFavorite = existing?.isFavorite ?: false
         )

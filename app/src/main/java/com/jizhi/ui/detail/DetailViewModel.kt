@@ -60,7 +60,9 @@ class DetailViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true) }
 
-            val sentence = repository.getSentenceById(sentenceId)
+            // 查一次即可：能否收藏取决于它是否在库中
+            val fromDb = repository.getSentenceById(sentenceId)
+            val sentence = fromDb
                 ?: widgetCache.getSentenceDetail()
                     ?.takeIf { it.id == sentenceId }
                     ?.toEntity()
@@ -70,7 +72,7 @@ class DetailViewModel @Inject constructor(
                     it.copy(
                         isLoading = false,
                         sentence = sentence,
-                        canToggleFavorite = repository.getSentenceById(sentenceId) != null,
+                        canToggleFavorite = fromDb != null,
                         error = null
                     )
                 }
@@ -93,7 +95,9 @@ class DetailViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
-                _state.update { it.copy(error = e.message ?: "操作失败") }
+                // 收藏失败不应把整页诗词替换成错误页 ——
+                // 改为发出提示，保留原有内容
+                _sideEffect.emit(DetailSideEffect.ShowToast("收藏操作失败"))
             }
         }
     }

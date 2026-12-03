@@ -264,6 +264,40 @@ object DataStoreManager {
         }
     }
 
+    // ==================== 主题 ====================
+
+    private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+    private val KEY_THEME_PALETTE = stringPreferencesKey("theme_palette")
+    private val KEY_THEME_CUSTOM_SEEDS = stringPreferencesKey("theme_custom_seeds")
+
+    fun getThemeModeFlow(context: Context): Flow<String> =
+        context.widgetDataStore.data.map { it[KEY_THEME_MODE] ?: "system" }
+
+    suspend fun getThemeMode(context: Context): String = getThemeModeFlow(context).first()
+
+    suspend fun saveThemeMode(context: Context, mode: String) {
+        context.widgetDataStore.edit { it[KEY_THEME_MODE] = mode }
+    }
+
+    fun getThemePaletteFlow(context: Context): Flow<String> =
+        context.widgetDataStore.data.map { it[KEY_THEME_PALETTE] ?: "wallpaper" }
+
+    suspend fun getThemePalette(context: Context): String = getThemePaletteFlow(context).first()
+
+    suspend fun saveThemePalette(context: Context, palette: String) {
+        context.widgetDataStore.edit { it[KEY_THEME_PALETTE] = palette }
+    }
+
+    fun getThemeCustomSeedsFlow(context: Context): Flow<String> =
+        context.widgetDataStore.data.map { it[KEY_THEME_CUSTOM_SEEDS] ?: "" }
+
+    suspend fun getThemeCustomSeeds(context: Context): String =
+        getThemeCustomSeedsFlow(context).first()
+
+    suspend fun saveThemeCustomSeeds(context: Context, seeds: String) {
+        context.widgetDataStore.edit { it[KEY_THEME_CUSTOM_SEEDS] = seeds }
+    }
+
     // ==================== 历史记录保留条数 ====================
 
     fun getHistoryKeepCountFlow(context: Context): Flow<Int> {

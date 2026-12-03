@@ -1,6 +1,7 @@
 package com.jizhi.ui.setting
 
 import android.content.Context
+import android.os.Build
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -59,6 +61,8 @@ import com.jizhi.LanguageConstants
 import com.jizhi.LocaleManager
 import com.jizhi.R
 import com.jizhi.ui.findActivity
+import com.jizhi.core.model.ThemeMode
+import com.jizhi.core.model.PaletteId
 import com.jizhi.core.model.ColorParser
 import com.jizhi.core.model.BackgroundColorOption
 import com.jizhi.core.model.FontOption
@@ -74,7 +78,8 @@ import com.jizhi.core.model.HistoryKeepCountOptions
 @Composable
 fun SettingScreen(
     viewModel: SettingViewModel,
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    onNavigateToCustomTheme: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -117,13 +122,36 @@ fun SettingScreen(
                 .padding(paddingValues)
         ) {
             item {
+                SettingSectionTitle(stringResource(R.string.appearance))
+            }
+
+            item {
+                SettingItem(
+                    title = stringResource(R.string.theme_mode),
+                    value = state.themeMode.displayName,
+                    onClick = { viewModel.processIntent(SettingIntent.ShowThemeModeSheet) }
+                )
+            }
+
+            item {
+                SettingItem(
+                    title = stringResource(R.string.theme_palette),
+                    value = state.themePalette.displayName,
+                    onClick = { viewModel.processIntent(SettingIntent.ShowThemePaletteSheet) }
+                )
+            }
+
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            }
+
+            item {
                 LanguageSettingItem(
                     currentLanguage = currentLanguage,
+                    // 走 ViewModel 才能发出 RecreateActivity ——
+                    // 直接调 LocaleManager.setLanguage 会让界面等到切后台才刷新
                     onLanguageSelected = { language ->
-                        scope.launch {
-                            LocaleManager.setLanguage(context, language)
-                            delay(100)
-                        }
+                        viewModel.processIntent(SettingIntent.SetLanguage(language))
                     }
                 )
             }
@@ -203,6 +231,23 @@ fun SettingScreen(
                 )
             }
         }
+    }
+
+    if (state.showThemeModeSheet) {
+        ThemeModeBottomSheet(
+            selected = state.themeMode,
+            onSelected = { viewModel.processIntent(SettingIntent.UpdateThemeMode(it)) },
+            onDismiss = { viewModel.processIntent(SettingIntent.HideThemeModeSheet) }
+        )
+    }
+
+    if (state.showThemePaletteSheet) {
+        ThemePaletteBottomSheet(
+            selected = state.themePalette,
+            onSelected = { viewModel.processIntent(SettingIntent.UpdateThemePalette(it)) },
+            onCustomClick = { onNavigateToCustomTheme() },
+            onDismiss = { viewModel.processIntent(SettingIntent.HideThemePaletteSheet) }
+        )
     }
 
     if (state.showIntervalSheet) {
@@ -312,6 +357,120 @@ fun SettingScreen(
             onDismiss = { viewModel.processIntent(SettingIntent.HideAddFontDialog) },
             onFontAdded = { fontPath -> viewModel.processIntent(SettingIntent.AddCustomFont(fontPath)) }
         )
+    }
+}
+
+/**
+ * 分组标题
+ */
+@Composable
+private fun SettingSectionTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+}
+
+/**
+ * 亮暗模式选择
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeModeBottomSheet(
+    selected: ThemeMode,
+    onSelected: (ThemeMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(bottom = 32.dp)) {
+            Text(
+                text = stringResource(R.string.select_theme_mode),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+            )
+
+            ThemeMode.entries.forEach { mode ->
+                ListItem(
+                    headlineContent = { Text(mode.displayName) },
+                    trailingContent = {
+                        if (selected == mode) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = stringResource(R.string.widget_selected),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    },
+                    modifier = Modifier.clickable { onSelected(mode) }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 配色主题选择
+ *
+ * 「跟随壁纸」在 Android 12 以下置灰 —— Material You 动态取色依赖 API 31。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemePaletteBottomSheet(
+    selected: PaletteId,
+    onSelected: (PaletteId) -> Unit,
+    onCustomClick: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(bottom = 32.dp)) {
+            Text(
+                text = stringResource(R.string.select_theme_palette),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+            )
+
+            PaletteId.entries.forEach { palette ->
+                val enabled = !palette.requiresAndroid12 || supportsDynamic
+                ListItem(
+                    headlineContent = { Text(palette.displayName) },
+                    supportingContent = if (palette.requiresAndroid12 && !supportsDynamic) {
+                        { Text(stringResource(R.string.theme_requires_android12)) }
+                    } else {
+                        null
+                    },
+                    trailingContent = {
+                        if (selected == palette) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = stringResource(R.string.widget_selected),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .clickable(enabled = enabled) { onSelected(palette) }
+                        .alpha(if (enabled) 1f else 0.38f)
+                )
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.theme_edit_custom)) },
+                leadingContent = {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                },
+                modifier = Modifier.clickable { onCustomClick() }
+            )
+        }
     }
 }
 

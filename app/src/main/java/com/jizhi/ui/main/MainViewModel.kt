@@ -241,7 +241,12 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 repository.updateFavorite(sentenceId, newFavoriteState)
-                widgetCache.updateFavorite(newFavoriteState)
+                // 只有小组件当前展示的也是这句时才更新它的收藏标记 ——
+                // 否则在 App 里收藏别的句子会抹掉小组件那条的收藏状态
+                val cached = widgetCache.getSentenceDetail()
+                if (cached?.id == sentenceId) {
+                    widgetCache.updateFavorite(newFavoriteState)
+                }
                 _state.update { it.copy(isFavorite = newFavoriteState) }
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Failed to toggle favorite", e)

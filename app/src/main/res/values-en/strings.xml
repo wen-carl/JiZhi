@@ -180,4 +180,21 @@
     <string name="font_sans_serif">Sans Serif</string>
     <string name="font_serif">Serif</string>
     <string name="font_monospace">Monospace</string>
+    <!-- Theme -->
+    <string name="appearance">Appearance</string>
+    <string name="theme_mode">Light / Dark Mode</string>
+    <string name="theme_palette">Color Theme</string>
+    <string name="theme_mode_follow_system">Follow System</string>
+    <string name="theme_mode_light">Always Light</string>
+    <string name="theme_mode_dark">Always Dark</string>
+    <string name="theme_palette_wallpaper">Follow Wallpaper</string>
+    <string name="theme_palette_custom">Custom</string>
+    <string name="theme_requires_android12">Requires Android 12+</string>
+    <string name="select_theme_mode">Select Light / Dark Mode</string>
+    <string name="select_theme_palette">Select Color Theme</string>
+    <string name="theme_edit_custom">Customize From Current</string>
+    <string name="custom_theme_title">Custom Theme</string>
+    <string name="picker_tab_palette">Palette</string>
+    <string name="picker_tab_hsv">Picker</string>
+    <string name="picker_tab_rgb">RGB</string>
 </resources>

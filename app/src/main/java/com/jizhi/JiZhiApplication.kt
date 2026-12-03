@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.jizhi.core.data.prefs.DataStoreManager
+import com.jizhi.ui.theme.ThemeManager
 import com.jizhi.worker.SentenceUpdateWorker
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +27,8 @@ class JiZhiApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         LocaleManager.init(this)
+        // 尽早加载主题配置，避免首帧闪一下默认配色
+        ThemeManager.load(this)
         schedulePeriodicWork()
     }
 

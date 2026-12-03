@@ -180,4 +180,21 @@
     <string name="font_sans_serif">无衬线体</string>
     <string name="font_serif">衬线体</string>
     <string name="font_monospace">等宽体</string>
+    <!-- 主题 -->
+    <string name="appearance">外观</string>
+    <string name="theme_mode">亮暗模式</string>
+    <string name="theme_palette">配色主题</string>
+    <string name="theme_mode_follow_system">跟随系统</string>
+    <string name="theme_mode_light">常亮</string>
+    <string name="theme_mode_dark">常暗</string>
+    <string name="theme_palette_wallpaper">跟随壁纸</string>
+    <string name="theme_palette_custom">自定义</string>
+    <string name="theme_requires_android12">需 Android 12+</string>
+    <string name="select_theme_mode">选择亮暗模式</string>
+    <string name="select_theme_palette">选择配色主题</string>
+    <string name="theme_edit_custom">以当前配色为基础自定义</string>
+    <string name="custom_theme_title">自定义主题</string>
+    <string name="picker_tab_palette">色盘</string>
+    <string name="picker_tab_hsv">取色器</string>
+    <string name="picker_tab_rgb">RGB</string>
 </resources>

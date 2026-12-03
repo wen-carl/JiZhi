@@ -22,6 +22,7 @@ import com.jizhi.core.data.prefs.WidgetPreferences
 import com.jizhi.ui.navigation.JiZhiNavGraph
 import com.jizhi.ui.navigation.NavRoutes
 import com.jizhi.ui.theme.JiZhiTheme
+import com.jizhi.ui.theme.ThemeManager
 import com.jizhi.ui.theme.rememberAppFontFamily
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -66,8 +67,12 @@ class MainActivity : ComponentActivity() {
             // 应用级字体：订阅设置里选定的字体，换字体后立即生效
             val fontOption by widgetPreferences.getSelectedFontOptionFlow()
                 .collectAsStateWithLifecycle(initialValue = null)
+            val themeConfig by ThemeManager.config.collectAsStateWithLifecycle()
 
-            JiZhiTheme(fontFamily = rememberAppFontFamily(fontOption)) {
+            JiZhiTheme(
+                themeConfig = themeConfig,
+                fontFamily = rememberAppFontFamily(fontOption)
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background

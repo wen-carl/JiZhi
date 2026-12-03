@@ -20,7 +20,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.jizhi.core.data.repo.HistoryCleaner
+import com.jizhi.ui.theme.ThemeManager
 import com.jizhi.core.model.HistoryKeepCountOptions
+import com.jizhi.core.model.PaletteId
+import com.jizhi.core.model.ThemeMode
 
 @HiltViewModel
 class SettingViewModel @Inject constructor(
@@ -43,6 +46,8 @@ class SettingViewModel @Inject constructor(
             is SettingIntent.LoadSettings -> loadSettings()
             is SettingIntent.UpdateInterval -> updateInterval(intent.hours)
             is SettingIntent.UpdateHistoryKeepCount -> updateHistoryKeepCount(intent.count)
+            is SettingIntent.UpdateThemeMode -> updateThemeMode(intent.mode)
+            is SettingIntent.UpdateThemePalette -> updateThemePalette(intent.palette)
             is SettingIntent.UpdateLineBreakMode -> updateLineBreakMode(intent.mode)
             is SettingIntent.UpdateBackgroundColor -> updateBackgroundColor(
                 intent.color,
@@ -58,6 +63,10 @@ class SettingViewModel @Inject constructor(
             is SettingIntent.HideIntervalSheet -> _state.update { it.copy(showIntervalSheet = false) }
             is SettingIntent.ShowKeepCountSheet -> _state.update { it.copy(showKeepCountSheet = true) }
             is SettingIntent.HideKeepCountSheet -> _state.update { it.copy(showKeepCountSheet = false) }
+            is SettingIntent.ShowThemeModeSheet -> _state.update { it.copy(showThemeModeSheet = true) }
+            is SettingIntent.HideThemeModeSheet -> _state.update { it.copy(showThemeModeSheet = false) }
+            is SettingIntent.ShowThemePaletteSheet -> _state.update { it.copy(showThemePaletteSheet = true) }
+            is SettingIntent.HideThemePaletteSheet -> _state.update { it.copy(showThemePaletteSheet = false) }
             is SettingIntent.ShowLineBreakSheet -> _state.update { it.copy(showLineBreakSheet = true) }
             is SettingIntent.HideLineBreakSheet -> _state.update { it.copy(showLineBreakSheet = false) }
             is SettingIntent.ShowColorSheet -> _state.update { it.copy(showColorSheet = true) }
@@ -91,6 +100,8 @@ class SettingViewModel @Inject constructor(
                 it.copy(
                     selectedInterval = DataStoreManager.getUpdateIntervalHours(context),
                     historyKeepCount = widgetPreferences.getHistoryKeepCount(),
+                    themeMode = ThemeManager.config.value.mode,
+                    themePalette = ThemeManager.config.value.palette,
                     selectedLineBreakMode = widgetPreferences.getLineBreakMode().value,
                     backgroundColor = widgetPreferences.getWidgetBackgroundColor(),
                     textColor = widgetPreferences.getWidgetTextColor(),
@@ -124,6 +135,28 @@ class SettingViewModel @Inject constructor(
             HistoryCleaner.clean(context, count)
             _state.update { it.copy(historyKeepCount = count, showKeepCountSheet = false) }
         }
+    }
+
+    /**
+     * 切换亮暗模式
+     *
+     * 立即生效并持久化。
+     */
+    private fun updateThemeMode(mode: ThemeMode) {
+        val config = ThemeManager.current.copy(mode = mode)
+        ThemeManager.persist(context, config)
+        _state.update { it.copy(themeMode = mode, showThemeModeSheet = false) }
+    }
+
+    /**
+     * 切换配色主题
+     *
+     * 立即生效并持久化。
+     */
+    private fun updateThemePalette(palette: PaletteId) {
+        val config = ThemeManager.current.copy(palette = palette)
+        ThemeManager.persist(context, config)
+        _state.update { it.copy(themePalette = palette, showThemePaletteSheet = false) }
     }
 
     private fun updateLineBreakMode(mode: Int) {
