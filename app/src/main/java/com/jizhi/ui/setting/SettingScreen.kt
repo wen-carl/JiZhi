@@ -32,6 +32,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -57,14 +58,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.LanguageConstants
 import com.jizhi.LocaleManager
 import com.jizhi.R
-import com.jizhi.data.BackgroundColorOption
-import com.jizhi.data.FontOption
-import com.jizhi.data.LineBreakModeOptions
-import com.jizhi.data.UpdateIntervalOptions
-import com.jizhi.data.WidgetColors
+import com.jizhi.ui.findActivity
+import com.jizhi.core.model.ColorParser
+import com.jizhi.core.model.BackgroundColorOption
+import com.jizhi.core.model.FontOption
+import com.jizhi.core.model.LineBreakModeOptions
+import com.jizhi.core.model.UpdateIntervalOptions
+import com.jizhi.core.model.WidgetColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import com.jizhi.core.model.HistoryKeepCountOptions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,6 +89,7 @@ fun SettingScreen(
             when (effect) {
                 is SettingSideEffect.NavigateBack -> onNavigateBack()
                 is SettingSideEffect.RefreshWidget -> {}
+                is SettingSideEffect.RecreateActivity -> context.findActivity()?.recreate()
             }
         }
     }
@@ -132,6 +137,18 @@ fun SettingScreen(
                     title = stringResource(R.string.widget_update_interval),
                     value = getIntervalDisplayText(state.selectedInterval),
                     onClick = { viewModel.processIntent(SettingIntent.ShowIntervalSheet) }
+                )
+            }
+
+            item {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            }
+
+            item {
+                SettingItem(
+                    title = stringResource(R.string.history_keep_count),
+                    value = getKeepCountDisplayText(state.historyKeepCount),
+                    onClick = { viewModel.processIntent(SettingIntent.ShowKeepCountSheet) }
                 )
             }
 
@@ -196,6 +213,14 @@ fun SettingScreen(
         )
     }
 
+    if (state.showKeepCountSheet) {
+        KeepCountBottomSheet(
+            selectedCount = state.historyKeepCount,
+            onCountSelected = { viewModel.processIntent(SettingIntent.UpdateHistoryKeepCount(it)) },
+            onDismiss = { viewModel.processIntent(SettingIntent.HideKeepCountSheet) }
+        )
+    }
+
     if (state.showLineBreakSheet) {
         LineBreakBottomSheet(
             selectedMode = state.selectedLineBreakMode,
@@ -220,6 +245,28 @@ fun SettingScreen(
             },
             onCustomClick = { viewModel.processIntent(SettingIntent.ShowCustomColorDialog) },
             onDismiss = { viewModel.processIntent(SettingIntent.HideColorSheet) }
+        )
+    }
+
+    if (state.showCustomColorDialog) {
+        CustomColorDialog(
+            title = stringResource(R.string.custom_color),
+            initialColor = state.backgroundColor,
+            onConfirm = { color ->
+                viewModel.processIntent(SettingIntent.UpdateBackgroundColor(color, "自定义"))
+            },
+            onDismiss = { viewModel.processIntent(SettingIntent.HideCustomColorDialog) }
+        )
+    }
+
+    if (state.showCustomTextColorDialog) {
+        CustomColorDialog(
+            title = stringResource(R.string.custom_color),
+            initialColor = state.textColor,
+            onConfirm = { color ->
+                viewModel.processIntent(SettingIntent.UpdateTextColor(color, "自定义"))
+            },
+            onDismiss = { viewModel.processIntent(SettingIntent.HideCustomTextColorDialog) }
         )
     }
 
@@ -380,6 +427,45 @@ private fun IntervalBottomSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun KeepCountBottomSheet(
+    selectedCount: Int,
+    onCountSelected: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(bottom = 32.dp)) {
+            Text(
+                text = stringResource(R.string.select_keep_count),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+            )
+
+            HistoryKeepCountOptions.options.forEachIndexed { index, (count, displayText) ->
+                Column {
+                    ListItem(
+                        headlineContent = { Text(displayText) },
+                        trailingContent = {
+                            if (selectedCount == count) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = stringResource(R.string.widget_selected),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        },
+                        modifier = Modifier.clickable { onCountSelected(count) }
+                    )
+                    if (index < HistoryKeepCountOptions.options.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun LineBreakBottomSheet(
     selectedMode: Int,
     onModeSelected: (Int) -> Unit,
@@ -497,6 +583,73 @@ private fun ColorPickerBottomSheet(
             )
         }
     }
+}
+
+/**
+ * 自定义颜色对话框
+ *
+ * 供「自定义」入口使用 —— 输入 ARGB 颜色值。
+ */
+@Composable
+private fun CustomColorDialog(
+    title: String,
+    initialColor: Int,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var input by remember { mutableStateOf(ColorParser.format(initialColor)) }
+    var hasError by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.custom_color_hint_full),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = {
+                        input = it
+                        hasError = false
+                    },
+                    label = { Text(stringResource(R.string.color_value)) },
+                    singleLine = true,
+                    isError = hasError,
+                    supportingText = {
+                        if (hasError) {
+                            Text(
+                                text = stringResource(R.string.color_format_error),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val parsed = ColorParser.parse(input)
+                    if (parsed == null) {
+                        hasError = true
+                    } else {
+                        onConfirm(parsed)
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.confirm_button))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel_button))
+            }
+        }
+    )
 }
 
 @Composable
@@ -793,3 +946,9 @@ private fun getIntervalDisplayText(intervalHours: Float): String {
         else -> "1小时"
     }
 }
+
+private fun getKeepCountDisplayText(keepCount: Int): String =
+    HistoryKeepCountOptions.options
+        .firstOrNull { it.first == keepCount }
+        ?.second
+        ?: "保留最近 $keepCount 条"

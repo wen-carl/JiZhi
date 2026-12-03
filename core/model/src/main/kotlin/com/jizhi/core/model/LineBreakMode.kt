@@ -18,3 +18,11 @@ enum class LineBreakMode(val value: Int, val displayName: String, val descriptio
             entries.firstOrNull { it.value == value } ?: DEFAULT
     }
 }
+
+/**
+ * 换行模式选项（供设置页的底部弹窗使用）
+ */
+object LineBreakModeOptions {
+    val options: List<Pair<Int, String>> = LineBreakMode.entries.map { it.value to it.displayName }
+    val descriptions: Map<Int, String> = LineBreakMode.entries.associate { it.value to it.description }
+}

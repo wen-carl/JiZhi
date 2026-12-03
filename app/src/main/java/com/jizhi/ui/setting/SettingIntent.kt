@@ -3,6 +3,7 @@ package com.jizhi.ui.setting
 sealed class SettingIntent {
     data object LoadSettings : SettingIntent()
     data class UpdateInterval(val hours: Float) : SettingIntent()
+    data class UpdateHistoryKeepCount(val count: Int) : SettingIntent()
     data class UpdateLineBreakMode(val mode: Int) : SettingIntent()
     data class UpdateBackgroundColor(val color: Int, val name: String) : SettingIntent()
     data class UpdateTextColor(val color: Int, val name: String) : SettingIntent()
@@ -12,6 +13,8 @@ sealed class SettingIntent {
     data object NavigateBack : SettingIntent()
     data object ShowIntervalSheet : SettingIntent()
     data object HideIntervalSheet : SettingIntent()
+    data object ShowKeepCountSheet : SettingIntent()
+    data object HideKeepCountSheet : SettingIntent()
     data object ShowLineBreakSheet : SettingIntent()
     data object HideLineBreakSheet : SettingIntent()
     data object ShowColorSheet : SettingIntent()

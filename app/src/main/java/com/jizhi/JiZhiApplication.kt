@@ -3,7 +3,7 @@ package com.jizhi
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import com.jizhi.data.local.DataStoreManager
+import com.jizhi.core.data.prefs.DataStoreManager
 import com.jizhi.worker.SentenceUpdateWorker
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope

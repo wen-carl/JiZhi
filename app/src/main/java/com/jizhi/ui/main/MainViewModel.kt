@@ -5,9 +5,11 @@ import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jizhi.data.local.SentenceEntity
-import com.jizhi.data.remote.JinrishiciClient
-import com.jizhi.repository.SentenceRepository
+import com.jizhi.core.data.db.SentenceEntity
+import com.jizhi.core.data.prefs.WidgetCache
+import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.remote.toEntity
+import com.jizhi.core.data.repo.SentenceRepository
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,7 +29,9 @@ import javax.inject.Inject
 @HiltViewModel
 class MainViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val repository: SentenceRepository
+    private val repository: SentenceRepository,
+    private val widgetPreferences: WidgetPreferences,
+    private val widgetCache: WidgetCache
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MainState.initial())
@@ -39,14 +43,21 @@ class MainViewModel @Inject constructor(
     private var currentSentenceId: String? = null
     private var collectJob: Job? = null
 
+    init {
+        // 换行模式由设置页决定，订阅后随设置变化即时生效
+        viewModelScope.launch {
+            widgetPreferences.getLineBreakModeFlow().collectLatest { mode ->
+                _state.update { it.copy(lineBreakMode = mode) }
+            }
+        }
+    }
+
     fun processIntent(intent: MainIntent) {
         when (intent) {
-            is MainIntent.LoadTodaySentence -> loadTodaySentence(
-                intent.fromWidget,
-                intent.onWidgetLoadComplete
-            )
+            is MainIntent.LoadTodaySentence -> loadTodaySentence(intent.fromWidget)
 
             is MainIntent.ToggleFavorite -> toggleFavorite()
+            is MainIntent.Shuffle -> shuffle()
             is MainIntent.Refresh -> refresh()
             is MainIntent.NavigateToDetail -> navigateToDetail(intent.sentenceId)
             is MainIntent.NavigateToHistory -> navigateToHistory()
@@ -54,19 +65,19 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private fun loadTodaySentence(fromWidget: Boolean, onWidgetLoadComplete: (() -> Unit)? = null) {
+    private fun loadTodaySentence(fromWidget: Boolean) {
         _state.update { it.copy(isLoading = true, isWidgetMode = fromWidget) }
         if (fromWidget) {
-            loadFromWidget(onWidgetLoadComplete)
+            loadFromWidget()
         } else {
             loadFromApi()
         }
     }
 
-    private fun loadFromWidget(onWidgetLoadComplete: (() -> Unit)?) {
+    private fun loadFromWidget() {
         viewModelScope.launch {
             try {
-                val widgetData = JinrishiciClient.getWidgetSentenceDetail(context)
+                val widgetData = widgetCache.getSentenceDetail()
                 if (widgetData != null && widgetData.content.isNotEmpty()) {
                     currentSentenceId = widgetData.id
 
@@ -82,7 +93,6 @@ class MainViewModel @Inject constructor(
                                 )
                             }
                             startSentenceListener(sentence.id)
-                            onWidgetLoadComplete?.invoke()
                         } else {
                             val entity = widgetData.toSentenceEntity()
                             _state.update {
@@ -93,7 +103,6 @@ class MainViewModel @Inject constructor(
                                     error = null
                                 )
                             }
-                            onWidgetLoadComplete?.invoke()
                         }
                     } else {
                         val entity = widgetData.toSentenceEntity()
@@ -105,7 +114,6 @@ class MainViewModel @Inject constructor(
                                 error = null
                             )
                         }
-                        onWidgetLoadComplete?.invoke()
                     }
                 } else {
                     loadFromHistory()
@@ -147,26 +155,8 @@ class MainViewModel @Inject constructor(
             repository.getTodaySentence()
                 .onSuccess { response ->
                     val sentenceId = response.data?.id
-                    val sentence = response.data?.let { data ->
-                        val origin = data.origin
-                        val originContentList = origin?.content ?: emptyList()
-                        val translateList = origin?.translate ?: emptyList()
-
-                        SentenceEntity(
-                            id = data.id,
-                            content = data.content,
-                            originContentList = originContentList,
-                            translateList = translateList,
-                            popularity = data.popularity,
-                            title = origin?.title ?: "未知",
-                            dynasty = (origin?.dynasty ?: "未知"),
-                            author = origin?.author ?: "未知",
-                            matchTags = data.matchTags?.joinToString(",") ?: "",
-                            recommendedReason = data.recommendedReason,
-                            cacheAt = data.cacheAt,
-                            isFavorite = false
-                        )
-                    }
+                    // 映射统一走 core:data 的 toEntity()，避免与仓库各写一份
+                    val sentence = response.data?.toEntity()
 
                     if (sentence != null && sentenceId != null) {
                         _state.update {
@@ -198,8 +188,7 @@ class MainViewModel @Inject constructor(
 
     private fun saveToWidget(sentence: SentenceEntity) {
         viewModelScope.launch {
-            JinrishiciClient.saveTodaySentenceForWidget(
-                context,
+            widgetCache.saveTodaySentence(
                 id = sentence.id,
                 content = sentence.content,
                 originContentList = sentence.originContentList,
@@ -252,7 +241,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 repository.updateFavorite(sentenceId, newFavoriteState)
-                JinrishiciClient.updateWidgetFavorite(context, newFavoriteState)
+                widgetCache.updateFavorite(newFavoriteState)
                 _state.update { it.copy(isFavorite = newFavoriteState) }
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Failed to toggle favorite", e)
@@ -289,13 +278,47 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 换一句 —— 从本地历史随机取一条
+     *
+     * 不发网络请求：服务端 /sentence 按日返回固定内容，「换一句」若仍请求
+     * 同一接口，用户永远拿不到新句子。历史为空时回退到拉取今日句。
+     */
+    private fun shuffle() {
+        if (_state.value.isShuffling) return
+        _state.update { it.copy(isShuffling = true) }
+
+        viewModelScope.launch {
+            val currentId = _state.value.sentence?.id ?: ""
+            val sentence = repository.getRandomSentenceFromHistoryExcluding(currentId)
+
+            if (sentence == null) {
+                // 历史为空，退回拉取今日
+                _state.update { it.copy(isShuffling = false) }
+                loadFromApi()
+                return@launch
+            }
+
+            _state.update {
+                it.copy(
+                    isShuffling = false,
+                    sentence = sentence,
+                    isFavorite = sentence.isFavorite,
+                    error = null
+                )
+            }
+            currentSentenceId = sentence.id
+            startSentenceListener(sentence.id)
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         collectJob?.cancel()
     }
 }
 
-private fun com.jizhi.data.local.WidgetSentenceData.toSentenceEntity(): SentenceEntity {
+private fun com.jizhi.core.data.prefs.WidgetSentenceData.toSentenceEntity(): SentenceEntity {
     return SentenceEntity(
         id = this.id.ifEmpty { "widget_${this.content.hashCode()}" },
         content = this.content,
@@ -309,6 +332,5 @@ private fun com.jizhi.data.local.WidgetSentenceData.toSentenceEntity(): Sentence
         recommendedReason = "",
         cacheAt = "",
         isFavorite = this.isFavorite,
-        isFromWidget = true
     )
 }

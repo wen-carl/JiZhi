@@ -28,11 +28,11 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.jizhi.Constants
-import com.jizhi.data.LineBreakMode
-import com.jizhi.data.PoemFormatter
-import com.jizhi.data.WidgetPreferences
-import com.jizhi.data.getDefaultSentencesWithInfo
-import com.jizhi.data.local.DataStoreManager
+import com.jizhi.core.model.LineBreakMode
+import com.jizhi.core.model.LineFormatter
+import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.model.getDefaultSentencesWithInfo
+import com.jizhi.core.data.prefs.DataStoreManager
 import com.jizhi.ui.main.MainActivity
 
 class SentenceGlanceWidget : GlanceAppWidget() {
@@ -40,10 +40,13 @@ class SentenceGlanceWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val preferences = WidgetPreferences(context)
 
-        val widgetConfig = preferences.getWidgetConfig(id.hashCode())
+        // 所有配置均为全局一份 —— 不按 GlanceId 分实例存储
+        // （GlanceId.hashCode() 跨进程/重建不稳定，会导致多实例互相串配置）
         val textColor = preferences.getWidgetTextColor()
         val backgroundColor = preferences.getWidgetBackgroundColor()
         val lineBreakMode = preferences.getLineBreakMode()
+        val textSize = preferences.getWidgetTextSize()
+        val fontFamily = preferences.getSelectedFontId()
 
         val widgetData = loadWidgetData(context, lineBreakMode)
 
@@ -54,8 +57,8 @@ class SentenceGlanceWidget : GlanceAppWidget() {
                     widgetData = widgetData,
                     textColor = textColor,
                     backgroundColor = backgroundColor,
-                    textSize = widgetConfig?.textSize ?: 16,
-                    fontFamily = widgetConfig?.fontFamily ?: "default"
+                    textSize = textSize,
+                    fontFamily = fontFamily
                 )
             }
         }
@@ -66,7 +69,7 @@ class SentenceGlanceWidget : GlanceAppWidget() {
 
         return if (cachedData.content.isNotEmpty()) {
             WidgetData(
-                content = PoemFormatter.format(cachedData.content, lineBreakMode, 15),
+                content = LineFormatter.format(cachedData.content, lineBreakMode, 15),
                 title = cachedData.title.ifEmpty { "诗词" },
                 dynastyAuthor = "【${cachedData.dynasty.ifEmpty { "未知" }}】${cachedData.author.ifEmpty { "未知" }}"
             )
@@ -93,9 +96,13 @@ private fun SentenceWidgetContent(
     val bg = Color(backgroundColor)
     val contentColor = Color(textColor)
     val metaColor = Color(textColor).copy(alpha = 0.65f)
+    // 传入的是字体 **id**（default / sans_serif / serif / monospace / custom_N），
+    // 不是字族名。自定义 ttf 不被 Glance 支持，退回衬线。
     val fontFamilyGlance: FontFamily = when (fontFamily) {
-        "serif" -> FontFamily.Serif
+        "sans_serif", "sans-serif" -> FontFamily.SansSerif
         "monospace" -> FontFamily.Monospace
+        "serif" -> FontFamily.Serif
+        "default" -> FontFamily.SansSerif
         else -> FontFamily.Serif
     }
 

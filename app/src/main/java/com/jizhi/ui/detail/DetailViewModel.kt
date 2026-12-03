@@ -2,7 +2,10 @@ package com.jizhi.ui.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jizhi.repository.SentenceRepository
+import com.jizhi.core.data.prefs.WidgetCache
+import com.jizhi.core.data.prefs.toEntity
+import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.repo.SentenceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,13 +13,16 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class DetailViewModel @Inject constructor(
-    private val repository: SentenceRepository
+    private val repository: SentenceRepository,
+    private val widgetCache: WidgetCache,
+    private val widgetPreferences: WidgetPreferences
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DetailState.initial())
@@ -27,28 +33,25 @@ class DetailViewModel @Inject constructor(
 
     private var currentSentenceId: String? = null
 
+    init {
+        viewModelScope.launch {
+            widgetPreferences.getLineBreakModeFlow().collectLatest { mode ->
+                _state.update { it.copy(lineBreakMode = mode) }
+            }
+        }
+    }
+
     fun processIntent(intent: DetailIntent) {
         when (intent) {
-            is DetailIntent.LoadSentence -> loadSentence(intent.sentenceId, intent.intentData)
+            is DetailIntent.LoadSentence -> loadSentence(intent.sentenceId)
             is DetailIntent.ToggleFavorite -> toggleFavorite()
             is DetailIntent.NavigateBack -> navigateBack()
         }
     }
 
-    private fun loadSentence(sentenceId: String, intentData: IntentDataHolder?) {
+    private fun loadSentence(sentenceId: String) {
         if (sentenceId.isEmpty()) {
-            intentData?.let { data ->
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        sentence = data.toSentenceEntity(),
-                        canToggleFavorite = false,
-                        error = null
-                    )
-                }
-            } ?: run {
-                _state.update { it.copy(isLoading = false, error = "无效的诗句 ID") }
-            }
+            _state.update { it.copy(isLoading = false, error = "无效的诗句 ID") }
             return
         }
 
@@ -58,28 +61,21 @@ class DetailViewModel @Inject constructor(
             _state.update { it.copy(isLoading = true) }
 
             val sentence = repository.getSentenceById(sentenceId)
+                ?: widgetCache.getSentenceDetail()
+                    ?.takeIf { it.id == sentenceId }
+                    ?.toEntity()
+
             if (sentence != null) {
                 _state.update {
                     it.copy(
                         isLoading = false,
                         sentence = sentence,
-                        canToggleFavorite = true,
+                        canToggleFavorite = repository.getSentenceById(sentenceId) != null,
                         error = null
                     )
                 }
             } else {
-                intentData?.let { data ->
-                    _state.update {
-                        it.copy(
-                            isLoading = false,
-                            sentence = data.toSentenceEntity(),
-                            canToggleFavorite = false,
-                            error = null
-                        )
-                    }
-                } ?: run {
-                    _state.update { it.copy(isLoading = false, error = "未找到该诗句") }
-                }
+                _state.update { it.copy(isLoading = false, error = "未找到该诗句") }
             }
         }
     }

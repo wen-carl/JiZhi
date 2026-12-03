@@ -14,23 +14,28 @@ import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import com.jizhi.Constants
-import com.jizhi.data.local.JiZhiDatabase
-import com.jizhi.data.local.SentenceEntity
-import com.jizhi.data.remote.JinrishiciApiService
-import com.jizhi.data.remote.JinrishiciClient
-import com.jizhi.data.remote.SentenceData
+import com.jizhi.core.data.db.JiZhiDatabase
+import com.jizhi.core.data.db.SentenceEntity
+import com.jizhi.core.data.remote.JinrishiciApiService
+import com.jizhi.core.data.prefs.WidgetCache
+import com.jizhi.core.data.remote.SentenceData
+import com.jizhi.core.model.UpdateIntervalOptions
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
+import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.repo.HistoryCleaner
 
 @HiltWorker
 class SentenceUpdateWorker @AssistedInject constructor(
     @Assisted private val context: Context,
     @Assisted workerParams: WorkerParameters,
-    private val apiService: JinrishiciApiService
+    private val apiService: JinrishiciApiService,
+    private val widgetCache: WidgetCache,
+    private val widgetPreferences: WidgetPreferences
 ) : CoroutineWorker(context.applicationContext, workerParams) {
 
     companion object {
@@ -41,8 +46,8 @@ class SentenceUpdateWorker @AssistedInject constructor(
             }
 
             val workRequest = PeriodicWorkRequestBuilder<SentenceUpdateWorker>(
-                intervalHours.toLong(),
-                TimeUnit.HOURS,
+                UpdateIntervalOptions.toMinutes(intervalHours).toLong(),
+                TimeUnit.MINUTES,
                 15,
                 TimeUnit.MINUTES
             )
@@ -82,7 +87,10 @@ class SentenceUpdateWorker @AssistedInject constructor(
     }
 
     private fun isNetworkAvailable(): Boolean {
-        val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        // 用 getSystemService(Class) 重载（API 23+）而不是强转：
+        // 定制 ROM 上该服务可能不可用，强转会抛 ClassCastException 直接崩在 doWork 里
+        val connectivityManager =
+            context.getSystemService(ConnectivityManager::class.java) ?: return false
         val network = connectivityManager.activeNetwork ?: return false
         val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -90,21 +98,21 @@ class SentenceUpdateWorker @AssistedInject constructor(
 
     private suspend fun fetchAndUpdateFromNetwork(): Result {
         try {
-            var token = JinrishiciClient.getSavedToken(context)
+            var token = widgetCache.getSavedToken()
 
             if (token.isEmpty()) {
                 val tokenResponse = apiService.getToken()
                 if (tokenResponse.status == "success") {
                     token = tokenResponse.data
-                    JinrishiciClient.saveToken(context, token)
+                    widgetCache.saveToken(token)
                 } else {
                     return Result.retry()
                 }
             }
 
             val response = apiService.getSentence(token)
-            if (response.status == "success" && response.data != null) {
-                val data = response.data
+            val data = response.data
+            if (response.status == "success" && data != null) {
                 saveToDataStoreCache(data)
                 saveToRoomHistory(data)
                 sendWidgetUpdateBroadcast(context)
@@ -121,8 +129,7 @@ class SentenceUpdateWorker @AssistedInject constructor(
         val origin = data.origin
         val cleanDynasty = (origin?.dynasty ?: "-").removeSuffix("代")
 
-        JinrishiciClient.saveTodaySentenceForWidget(
-            context = context,
+        widgetCache.saveTodaySentence(
             id = data.id,
             content = data.content,
             originContentList = origin?.content ?: emptyList(),
@@ -137,6 +144,10 @@ class SentenceUpdateWorker @AssistedInject constructor(
         val database = JiZhiDatabase.getInstance(context)
         val dao = database.sentenceDao()
 
+        // 定时任务会反复拉到同一句。若直接 REPLACE，用户的收藏标记会被抹掉，
+        // createdAt 也会被刷新到最新，从而挤掉历史保留窗口里的旧记录。
+        val existing = dao.getSentenceById(data.id)
+
         val entity = SentenceEntity(
             id = data.id,
             content = data.content,
@@ -149,20 +160,22 @@ class SentenceUpdateWorker @AssistedInject constructor(
             matchTags = data.matchTags?.joinToString(",") ?: "",
             recommendedReason = data.recommendedReason,
             cacheAt = data.cacheAt,
-            createdAt = System.currentTimeMillis(),
-            isFavorite = false,
-            isFromWidget = false
+            createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+            isFavorite = existing?.isFavorite ?: false
         )
 
         dao.insert(entity)
+
+        // 按用户设置裁剪历史记录，避免无限增长
+        val keepCount = widgetPreferences.getHistoryKeepCount()
+        HistoryCleaner.clean(context, keepCount)
     }
 
     private suspend fun handleOfflineCase(): Result {
         val offlineSentence = getRandomSentenceFromRoom()
 
         if (offlineSentence != null) {
-            JinrishiciClient.saveTodaySentenceForWidget(
-                context = context,
+            widgetCache.saveTodaySentence(
                 id = offlineSentence.id,
                 content = offlineSentence.content,
                 originContentList = offlineSentence.originContentList,

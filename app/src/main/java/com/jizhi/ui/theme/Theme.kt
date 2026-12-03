@@ -1,6 +1,5 @@
 package com.jizhi.ui.theme
 
-import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
@@ -12,16 +11,17 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontFamily
 import androidx.core.view.WindowCompat
 import com.jizhi.LocaleManager
-import java.util.Locale
+import com.jizhi.ui.findActivity
 
 private val DarkColorScheme = darkColorScheme(
     primary = Purple80,
@@ -39,13 +39,11 @@ private val LightColorScheme = lightColorScheme(
 fun JiZhiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    fontFamily: FontFamily = FontFamily.Serif,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val activity = context as? Activity
-
-    LaunchedEffect(Unit) {
-    }
+    val activity = context.findActivity()
 
     val locale by LocaleManager.currentLocale.collectAsState()
 
@@ -70,15 +68,17 @@ fun JiZhiTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         androidx.compose.runtime.SideEffect {
-            val window = (view.context as Activity).window
+            val window = view.context.findActivity()?.window ?: return@SideEffect
             window.statusBarColor = colorScheme.primary.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkTheme
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalAppFontFamily provides fontFamily) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
 }

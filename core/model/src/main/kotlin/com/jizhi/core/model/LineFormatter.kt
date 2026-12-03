@@ -91,6 +91,25 @@ object LineFormatter {
     fun split(content: String): List<String> =
         content.split('\n').filter { it.isNotBlank() }
 
+    /**
+     * 按标点分段（标点保留在段尾）
+     *
+     * 「词」的传统排版方式：长短句以标点为界分行。
+     */
+    fun splitByPunctuation(content: String): List<String> {
+        val segments = mutableListOf<String>()
+        val current = StringBuilder()
+        content.forEach { ch ->
+            current.append(ch)
+            if (ch in BREAKABLE) {
+                segments.add(current.toString().trim())
+                current.clear()
+            }
+        }
+        if (current.isNotEmpty()) segments.add(current.toString().trim())
+        return segments.filter { it.isNotEmpty() }
+    }
+
     /** 每行默认估算字符数 */
     const val DEFAULT_CHARS_PER_LINE = 15
 }

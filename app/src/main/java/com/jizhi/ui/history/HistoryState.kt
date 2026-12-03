@@ -1,7 +1,7 @@
 package com.jizhi.ui.history
 
-import com.jizhi.data.LineBreakMode
-import com.jizhi.data.local.SentenceEntity
+import com.jizhi.core.model.LineBreakMode
+import com.jizhi.core.data.db.SentenceEntity
 
 data class HistoryState(
     val sentences: List<SentenceEntity> = emptyList(),

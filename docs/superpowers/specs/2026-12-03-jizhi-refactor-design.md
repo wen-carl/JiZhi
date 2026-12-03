@@ -103,7 +103,7 @@ GET /sentence  (Header: X-User-Token)
 | ID | 决策 | 来源 |
 |---|---|---|
 | D-01 | 需求基线 = **代码实际行为**；README/spec 作参考，冲突逐项拍板 | R1-Q1(a) |
-| D-02 | 允许**彻底换栈**，但只换有净收益的：换序列化、拆模块；DI/Widget/导航/状态管理**保留** | R2-Q1 |
+| D-02 | 允许**彻底换栈**，但只换有净收益的：换序列化、拆模块；DI/Widget/导航/状态管理**保留** | R2-Q1（序列化已落地：`cbe32cb`） |
 | D-03 | 签名：密钥密码移出代码，改 `keystore.properties`（不入库）+ CI 真正使用 secrets | R1-Q3(a) |
 | D-04 | 依赖可增可减可升级；大版本升级单独立项；**必须新增测试库** | R1-Q4(a) |
 | D-05 | 允许破坏性数据变更（可清库）——但**优先选择零成本方案** | R1-Q5(b) |
@@ -293,25 +293,32 @@ data class Sentence(
 )
 ```
 
-对照 R2-Q3 的修正：**Room 存储格式直接改成 JSON 列，不做旧格式兼容**。
+对照 R2-Q3 的修正（**执行结论**）：用户最终指示「**忽略旧用户，不做兼容**」，故
+**Room 存储格式直接改成 JSON 列，不做旧格式兼容**。
 
 ```kotlin
 class Converters {
     @TypeConverter fun fromStringList(list: List<String>?): String =
-        Json.encodeToString(list ?: emptyList())
+        json.encodeToString(listSerializer, list ?: emptyList())
     @TypeConverter fun toStringList(value: String): List<String> =
-        if (value.isEmpty()) emptyList() else Json.decodeFromString(value)
+        if (value.isEmpty()) emptyList() else json.decodeFromString(listSerializer, value)
 }
 ```
 
-- Room `version` 1 → **2**，`migration` 使用 `fallbackToDestructiveMigration()`（旧数据直接清空，符合「忽略旧用户」）
+- Room `version` 1 → **2**，`fallbackToDestructiveMigration()`（旧数据直接清空）
 - `Converters` **不再有 `|||` 分支**，代码回到最简
-- `Constants.CONTENT_SEPARATOR` / `TAG_SEPARATOR` 一并删除（改用 JSON 数组后不再需要分隔符）
-- 删除 `SentenceEntity.originContent` / `.translate` 两个向后兼容计算属性、`.isFromWidget` 字段、`.hasOriginContent` / `.hasTranslate`（改由 `Sentence` 领域模型提供）
+- `Constants.CONTENT_SEPARATOR` / `TAG_SEPARATOR` 一并删除
+- **删除** `SentenceEntity.originContent` / `.translate` 两个向后兼容计算属性、`.hasOriginContent`、**`.isFromWidget`**（P17：全仓只有赋值、无任何读取点，是纯写入死字段）
+- `exportSchema = true`，schema 导出到 `core/data/schemas/` 并入库（P14）
 
 ### 5.2 `:core:data`
 
 #### 5.2.1 序列化（修 D-02）
+
+> **执行结论：已完成**（提交 `cbe32cb`）。Gson 依赖已移除，改为
+> `kotlinx-serialization` + `converter-kotlinx-serialization` 2.11.0。
+> **不升 Retrofit / OkHttp** —— 2.11.0 的 converter 与现有 Retrofit 配套。
+> 另清理了 proguard 里全部 Gson 规则与一批早已失效的死规则。
 
 - 移除 `gson` 依赖，改 `kotlinx-serialization` + `retrofit2-kotlinx-serialization-converter`
 - `SentenceResponse` 等 DTO 改为 `@Serializable`
@@ -335,12 +342,22 @@ class Converters {
 #### 5.2.3 Repository 拆分（修 P10 / D-08）
 
 ```
-SentenceService     网络 + 落库（无 Context 依赖）
-WidgetCache         小组件缓存读写（DataStore）
-SettingsRepository  用户设置读写（DataStore）
+SentenceRepository      接口 —— ViewModel 依赖的抽象
+DefaultSentenceRepository 实现 —— 网络 + 落库
+WidgetCache             小组件缓存与 Token 存取（DataStore）
+WidgetPreferences       用户设置读写（DataStore）
+HistoryCleaner          历史记录按保留条数裁剪
 ```
 
-删除 `data/remote/JinrishiciClient` 这个手写 Retrofit object —— 网络层统一走 Hilt 注入的 `JinrishiciApiService`。`WidgetCache` 保留对 Context 的依赖（Glance 组件无法用 Hilt）。
+> **执行说明**：与原设计的差异是——`SentenceRepository` **抽成了接口**，
+> 实现类改名 `DefaultSentenceRepository`。原因是 UI 测试需要注入 Fake
+> 数据源；ViewModel 依赖接口后，测试可手工构造 ViewModel 并注入 Fake，
+> **无需 Hilt 测试基建**（`@TestInstallIn` / `CustomTestApplication`），
+> 也不会发起真实网络请求。
+>
+> `JinrishiciClient` 已删除：它自建的 Retrofit/OkHttp 实例其实是死代码
+> （`getOrCreateToken` 无人调用），真正的网络请求一律走 Hilt 注入的
+> `JinrishiciApiService`。其 DataStore 相关能力并入 `WidgetCache`。
 
 ### 5.3 `:app` — UI 层
 
@@ -505,11 +522,19 @@ lint 阻断：`lint { abortOnError = true; warningsAsErrors = false }`，**首�
 
 ### 7.3 UI 测试（`app/src/androidTest`，Compose）
 
-Fake 数据源（手写假实现，不用 MockK），覆盖 3 条关键路径：
+> **执行说明**：与原设计的差异是——**不使用 Hilt 测试基建**
+> （`@TestInstallIn` / `CustomTestApplication`），改为**手工构造 ViewModel 并注入
+> Fake 数据源**。`SentenceRepository` 抽成接口后，`MainViewModel(context, fakeRepo)`
+> 可直接 new，测试因此既简单又不会发起真实网络请求。
 
-1. 主屏：加载 → 显示诗句 → 点收藏 → 状态翻转
-2. 设置：切换换行模式 / 背景色 → 主屏与小组件配置即时生效
-3. 历史：列表出现 → 点击条目 → 进入详情
+Fake 数据源（`app/src/androidTest/java/com/jizhi/testing/FakeSentenceRepository.kt`）覆盖 3 条关键路径：
+
+1. 主屏：加载 → 显示诗句与标题 → 点收藏 → 状态翻转
+2. 主屏：点「换一句」→ 切换到另一条，且**断言未发起网络请求**（P1 的核心验收）
+3. 详情页：展示标题、作者与全文
+
+> **注意**：instrumented test 需设备或模拟器。本地开发环境无 AVD，
+> 该测试由 CI 的 `ui-test` job（`reactivecircus/android-emulator-runner`）执行。
 
 ### 7.4 验收门槛
 
@@ -552,14 +577,25 @@ Fake 数据源（手写假实现，不用 MockK），覆盖 3 条关键路径：
 
 #### 阶段 0.5 目标版本（均为已核实的最新稳定版）
 
-> **执行结论（2026-12-03）**：本轮**不做**工具链升级，工具链维持已验证可构建的组合
+> **执行结论（2026-12-03）**：工具链升级**仍待做**，本轮维持已验证可构建的组合
 > （AGP 8.13.0 / Gradle 8.13 / Kotlin 2.0.21 / Compose BOM 2024.10.01）。
-> 原因：AGP 9 强制启用新的 build DSL（`ApplicationExtension` / `compilerOptions` /
-> `onVariants`），与现有构建脚本不兼容；而 `core-ktx 1.19+` 等新库又要求 AGP 9.1+，
-> 两者绑定。迁移 AGP 9 需连带处理 DSL 迁移 + Compose 1.9/1.10 的 API 变更，
-> 与"重构业务代码"正交，故拆为独立专项（见 §9 阶段 5）。
+> 但**序列化换栈已单独完成**（kotlinx-serialization + converter 2.11.0），
+> 它不依赖 AGP 9。AGP 9 迁移的阻塞点与实测结论见下方「专项调研结论」。
 >
 > 下表保留为该专项的目标版本参考。
+
+#### 专项调研结论（2026-12-03 实测，供后续实施参考）
+
+| # | 结论 |
+|---|---|
+| 1 | AGP 9.5.3 + Gradle 9.6.0 可用，但 `android { }` 必须用新 DSL：`kotlinOptions` → `kotlin { compilerOptions { jvmTarget } }`；`android.applicationVariants.configureEach` → `androidComponents.onVariants { variant -> ... }` |
+| 2 | **主要阻塞**：`kotlin-android` 插件（Kotlin 2.2.21 与 2.5.0 均如此）会把 AGP 的 `android` 扩展强转为旧的 `com.android.build.gradle.BaseExtension`，而 AGP 9 新 DSL 下它是 `ApplicationExtensionImpl` → `ClassCastException`。**必须改用 AGP 9 的内建 Kotlin**（`android.builtInKotlin=true`），并移除 `kotlin-android` / `kotlin-compose` 插件 |
+| 3 | `android.builtInKotlin=false` 在 AGP 9.5.3 下**已不生效**（该开关被移除） |
+| 4 | Hilt 与 KSP 必须在**同一 scope** 声明，否则报 `KSP plugin ... task class could not be found`（Dagger #3965） |
+| 5 | `core-ktx 1.19+` 等新库要求 **AGP 9.1+**，与 AGP 8.x 不兼容 |
+| 6 | `compileSdk` 需 37（本地仅有新式命名的 `platforms/android-37.0`，AGP 9 可识别；AGP 8.13 找不到 `android-37`） |
+| 7 | Compose BOM 2026.12.00 / Material3 1.5 的 API 变更需逐页核对（`TopAppBar` 等实验 API 有变动风险） |
+| 8 | 迁移后仍需处理：内建 Kotlin 下 KSP 与 Hilt 的 processor 配置、Compose 编译器插件的等价物 |
 
 | 库 | 当前 | 目标 | 备注 |
 |---|---|---|---|
@@ -654,3 +690,62 @@ A. androidx 库全家桶 → B. Kotlin + KSP → C. 序列化换栈（kotlinx-se
 | `2026-04-05-jizhi-mvi-refactor-design.md` | 已实施（`5927e5e`） | **已归档**。本方案不修改它；MVI 骨架在其基础上继续演进（§5.3.1 补齐一致性） |
 | `2026-04-03-widget-update-design.md` | 已实施 | **已归档**。周期更新机制在 §5.4 修正 P2 |
 | `2026-04-03-widget-update-plan.md` | 已执行 | **已归档** |
+
+---
+
+## 附：执行记录（2026-12-03）
+
+### 实际提交
+
+| 提交 | 内容 |
+|---|---|
+| `4936df6` | 阶段 0：签名移出代码、CI 加 emulator job、release.yml 重写、`compileSdk` 36、lint 阻断、**历史重写清除明文密码** |
+| `028a18c` | 阶段 1：`:core:model` 模块、词牌库搬进资源、31 个单测 |
+| `58f4fd4` | 阶段 2+3：`:core:data` 模块、P1/P2/P5/P7/P8/P9/P10/P13/P14/P17 修复、41 个单测 |
+| `042125e` | P15 换行统一、P16 UI 测试、README 重写、Repository 抽接口 |
+| `cbe32cb` | 序列化换栈 kotlinx-serialization + proguard 清理 |
+
+### 与原设计的差异
+
+| 项 | 原设计 | 实际 | 原因 |
+|---|---|---|---|
+| 工具链升级 | 阶段 0.5，AGP 8.13.2 | **未做** | AGP 9 强制新 build DSL，且 `core-ktx 1.19+` 要求 AGP 9.1+，两者绑定；拆为独立专项 |
+| 序列化换栈 | 阶段 0.5 的 C 步 | **已完成**（`cbe32cb`） | 查明 converter 2.11.0 与现有 Retrofit 配套，无需升 Retrofit/OkHttp，故独立于工具链升级完成 |
+| Repository 拆分 | `SentenceService` / `WidgetCache` / `SettingsRepository` 三分 | `SentenceRepository`(接口) + `DefaultSentenceRepository` + `WidgetCache` + `WidgetPreferences` | 抽接口是为 UI 测试可注入 Fake；`WidgetPreferences` 已承担原 `SettingsRepository` 的职责 |
+| UI 测试基建 | Hilt `@TestInstallIn` + Fake | **手工构造 ViewModel + Fake**，无 Hilt 测试基建 | 更简单，且完全避免真实网络请求 |
+| 数据兼容 | 「忽略旧用户，不做兼容」 | 一致：Room v1→2 destructive migration，Converters 直接改 JSON | — |
+
+### 拆分出的独立专项
+
+| 专项 | 内容 | 状态 |
+|---|---|---|
+| AGP 9 / Gradle 9 迁移 | 见 §9「专项调研结论」的 8 条实测结论 | **待做**，阻塞点已查明（必须切内建 Kotlin） |
+| 远端历史清理 | `origin/master` 与两个 tag 仍指向含明文口令的旧 commit | **待决**（用户决定暂不动 master） |
+
+### 代码审查修复（2026-12-03）
+
+一次全仓审查报出 10 个问题（8 important + 2 nit）与 4 个额外项，全部已修：
+
+| 问题 | 修法 |
+|---|---|
+| 诗/词判定传入的是**短句**（单行），导致「句式整齐」护栏永不生效，同形诗名（春晓/相思…）被误判为词 | 改传**全文** `originContentList.joinToString("\n")` |
+| 小组件进入触发**两次加载**，第二次网络请求覆盖小组件句子（离线时整屏变错误页） | `pendingWidgetLaunch: Boolean` → `widgetLaunchToken: Int`（只增不减，`LaunchedEffect` 不再重启）；删除 `onWidgetLoadComplete` 回调链 |
+| 定时任务反复 REPLACE 同一句，**抹掉收藏标记**并刷新 `createdAt` | 插入前先查旧行，保留 `isFavorite` 与原 `createdAt` |
+| 历史裁剪 `deleteOldData` **连收藏项一起删** | SQL 加 `WHERE isFavorite = 0` |
+| 应用级字体**运行期不生效**（`remember` 缓存 + `runBlocking` 主线程读盘，ANR 风险） | 改为订阅 `getSelectedFontOptionFlow()`，`MainActivity` 用 `collectAsStateWithLifecycle` |
+| 切语言后**界面不立即更新**（同 Activity 内 `onResume` 不触发） | 新增 `SettingSideEffect.RecreateActivity`，切换后重建 Activity |
+| 「自定义颜色」入口是**死路**（状态只被设值、无人消费） | 补 `CustomColorDialog` + `core:model` 的 `ColorParser`（含单测） |
+| 详情页丢了 Intent 兜底通道，`IntentDataHolder` 成死代码 | 改为回退到**小组件缓存**；删除 `IntentDataHolder` 与全部未用的 `Constants.EXTRA_*` |
+| 主屏与仓库各写一份实体映射，主屏**漏了朝代「代」字后缀**（【宋代】vs【宋】） | 映射收敛到 `core/data` 的 `SentenceData.toEntity()` |
+| Glance 按**字体 id** 匹配**字族名**（`sans_serif` ≠ `sans-serif`），无衬线体永远落到衬线 | 映射表改为按 id 匹配，补 `default` 分支 |
+| `as` 强转（违反 AGENTS.md 架构规则 2） | `getSystemService(Class)` + `Context.findActivity()` |
+| 绕过 Hilt 手动 new（违反架构规则 1） | `WidgetPreferences`/`WidgetCache` 加 `@Inject @Singleton`；ViewModel 构造注入；Composable 不再碰数据层（换行模式改由 ViewModel 订阅后写入 State） |
+| `core/model/Sentence.kt` 领域模型**无人引用** | 删除 |
+| 4 份 `AGENTS.md` 严重过时（仍列出已删除的 Activity / `PoemType.kt` / `JinrishiciClient` 等） | 重写根 + ui 两份；`data`/`di` 两份（目录已迁走）合并为 `core/data/AGENTS.md`；新增 `core/model/AGENTS.md` |
+
+### 已知未验证项
+
+- **UI 测试未在本地运行** —— 本地无 AVD / 无设备，只能由 CI 的 `ui-test` job 执行
+- **GitNexus MCP 未连接** —— `gitnexus_impact` / `gitnexus_detect_changes` 本轮无法执行，
+  改以 `git diff --stat` 核对影响面 + 编译/单测/lint 验证替代
+- **远端未推送** —— 执行期间 github.com 不可达（连接超时），`refactor/v2` 尚未推送到 origin

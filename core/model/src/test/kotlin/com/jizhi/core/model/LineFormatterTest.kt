@@ -44,6 +44,31 @@ class LineFormatterTest {
     }
 
     @Test
+    fun `按标点分段时标点保留在段尾`() {
+        val text = "帘外五更风，消受晓寒时节。"
+        assertEquals(
+            listOf("帘外五更风，", "消受晓寒时节。"),
+            LineFormatter.splitByPunctuation(text)
+        )
+    }
+
+    @Test
+    fun `按标点分段时无标点则整体为一段`() {
+        assertEquals(
+            listOf("帘外五更风"),
+            LineFormatter.splitByPunctuation("帘外五更风")
+        )
+    }
+
+    @Test
+    fun `按标点分段丢弃空段`() {
+        assertEquals(
+            listOf("甲。", "乙。"),
+            LineFormatter.splitByPunctuation("甲。乙。")
+        )
+    }
+
+    @Test
     fun `模式与值互相转换`() {
         LineBreakMode.entries.forEach { mode ->
             assertEquals(mode, LineBreakMode.fromValue(mode.value))

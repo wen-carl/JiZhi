@@ -1,9 +1,10 @@
 package com.jizhi.ui.setting
 
-import com.jizhi.data.FontOption
+import com.jizhi.core.model.FontOption
 
 data class SettingState(
     val selectedInterval: Float = 1f,
+    val historyKeepCount: Int = 500,
     val selectedLineBreakMode: Int = 0,
     val backgroundColor: Int = 0,
     val selectedColorName: String = "透明",
@@ -13,6 +14,7 @@ data class SettingState(
     val selectedFontName: String = "衬线体",
     val fontOptions: List<FontOption> = emptyList(),
     val showIntervalSheet: Boolean = false,
+    val showKeepCountSheet: Boolean = false,
     val showLineBreakSheet: Boolean = false,
     val showColorSheet: Boolean = false,
     val showTextColorSheet: Boolean = false,

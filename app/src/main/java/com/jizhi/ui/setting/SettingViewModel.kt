@@ -4,8 +4,8 @@ import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jizhi.data.WidgetPreferences
-import com.jizhi.data.local.DataStoreManager
+import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.prefs.DataStoreManager
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import com.jizhi.worker.SentenceUpdateWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,10 +19,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.jizhi.core.data.repo.HistoryCleaner
+import com.jizhi.core.model.HistoryKeepCountOptions
 
 @HiltViewModel
 class SettingViewModel @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val widgetPreferences: WidgetPreferences
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingState.initial())
@@ -30,8 +33,6 @@ class SettingViewModel @Inject constructor(
 
     private val _sideEffect = MutableSharedFlow<SettingSideEffect>()
     val sideEffect: SharedFlow<SettingSideEffect> = _sideEffect.asSharedFlow()
-
-    private val widgetPreferences by lazy { WidgetPreferences(context) }
 
     init {
         loadSettings()
@@ -41,6 +42,7 @@ class SettingViewModel @Inject constructor(
         when (intent) {
             is SettingIntent.LoadSettings -> loadSettings()
             is SettingIntent.UpdateInterval -> updateInterval(intent.hours)
+            is SettingIntent.UpdateHistoryKeepCount -> updateHistoryKeepCount(intent.count)
             is SettingIntent.UpdateLineBreakMode -> updateLineBreakMode(intent.mode)
             is SettingIntent.UpdateBackgroundColor -> updateBackgroundColor(
                 intent.color,
@@ -54,6 +56,8 @@ class SettingViewModel @Inject constructor(
             is SettingIntent.NavigateBack -> navigateBack()
             is SettingIntent.ShowIntervalSheet -> _state.update { it.copy(showIntervalSheet = true) }
             is SettingIntent.HideIntervalSheet -> _state.update { it.copy(showIntervalSheet = false) }
+            is SettingIntent.ShowKeepCountSheet -> _state.update { it.copy(showKeepCountSheet = true) }
+            is SettingIntent.HideKeepCountSheet -> _state.update { it.copy(showKeepCountSheet = false) }
             is SettingIntent.ShowLineBreakSheet -> _state.update { it.copy(showLineBreakSheet = true) }
             is SettingIntent.HideLineBreakSheet -> _state.update { it.copy(showLineBreakSheet = false) }
             is SettingIntent.ShowColorSheet -> _state.update { it.copy(showColorSheet = true) }
@@ -86,6 +90,7 @@ class SettingViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     selectedInterval = DataStoreManager.getUpdateIntervalHours(context),
+                    historyKeepCount = widgetPreferences.getHistoryKeepCount(),
                     selectedLineBreakMode = widgetPreferences.getLineBreakMode().value,
                     backgroundColor = widgetPreferences.getWidgetBackgroundColor(),
                     textColor = widgetPreferences.getWidgetTextColor(),
@@ -108,9 +113,22 @@ class SettingViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 更新历史记录保留条数
+     *
+     * 立即按新上限清理一次已超出部分的历史记录。
+     */
+    private fun updateHistoryKeepCount(count: Int) {
+        viewModelScope.launch {
+            widgetPreferences.saveHistoryKeepCount(count)
+            HistoryCleaner.clean(context, count)
+            _state.update { it.copy(historyKeepCount = count, showKeepCountSheet = false) }
+        }
+    }
+
     private fun updateLineBreakMode(mode: Int) {
         viewModelScope.launch {
-            val lineBreakMode = com.jizhi.data.LineBreakMode.fromValue(mode)
+            val lineBreakMode = com.jizhi.core.model.LineBreakMode.fromValue(mode)
             widgetPreferences.saveLineBreakMode(lineBreakMode)
             _state.update { it.copy(selectedLineBreakMode = mode, showLineBreakSheet = false) }
         }
@@ -169,6 +187,8 @@ class SettingViewModel @Inject constructor(
         viewModelScope.launch {
             com.jizhi.LocaleManager.setLanguage(context, language)
             _state.update { it.copy(showFontSheet = false) }
+            // 语言变了必须重建 Activity，否则只有设置页换了文案
+            _sideEffect.emit(SettingSideEffect.RecreateActivity)
         }
     }
 
@@ -190,7 +210,7 @@ class SettingViewModel @Inject constructor(
 
     private fun getFontDisplayName(
         fontId: String,
-        fontOptions: List<com.jizhi.data.FontOption>
+        fontOptions: List<com.jizhi.core.model.FontOption>
     ): String {
         return fontOptions.find { it.id == fontId }?.name ?: "衬线体"
     }

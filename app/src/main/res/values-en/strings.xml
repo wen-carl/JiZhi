@@ -17,7 +17,8 @@
     <string name="content_description_settings">Settings</string>
     <string name="content_description_history">History</string>
     <string name="loading_message">Fetching today\'s poetry...</string>
-    <string name="refresh_button">Another One</string>
+    <string name="shuffle_button">Another One</string>
+    <string name="refresh_button">Refresh</string>
     <string name="retry_button">Retry</string>
 
     <!-- ==================== History Screen ==================== -->
@@ -58,6 +59,8 @@
     <!-- ==================== Settings Screen ==================== -->
     <string name="settings_title">Settings</string>
     <string name="widget_update_interval">Widget Update Interval</string>
+    <string name="history_keep_count">History Keep Count</string>
+    <string name="select_keep_count">Select Keep Count</string>
     <string name="line_break_mode">Line Break Mode</string>
     <string name="line_break_poem_display">Poetry Line Break</string>
     <string name="app_font">App Font</string>

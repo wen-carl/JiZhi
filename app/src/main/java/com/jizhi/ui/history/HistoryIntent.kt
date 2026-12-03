@@ -1,6 +1,6 @@
 package com.jizhi.ui.history
 
-import com.jizhi.data.local.SentenceEntity
+import com.jizhi.core.data.db.SentenceEntity
 
 sealed class HistoryIntent {
     data object LoadHistory : HistoryIntent()

@@ -23,7 +23,8 @@
     <string name="content_description_settings">设置</string>
     <string name="content_description_history">历史记录</string>
     <string name="loading_message">正在获取今日诗词...</string>
-    <string name="refresh_button">换一句</string>
+    <string name="shuffle_button">换一句</string>
+    <string name="refresh_button">刷新</string>
     <string name="retry_button">重试</string>
 
     <!-- 历史页面 -->
@@ -64,6 +65,8 @@
     <!-- 设置页面 -->
     <string name="settings_title">设置</string>
     <string name="widget_update_interval">小组件更新频率</string>
+    <string name="history_keep_count">历史记录保留条数</string>
+    <string name="select_keep_count">选择保留条数</string>
     <string name="line_break_mode">换行模式</string>
     <string name="line_break_poem_display">诗词显示换行</string>
     <string name="app_font">应用字体</string>

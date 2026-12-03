@@ -61,9 +61,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.R
-import com.jizhi.data.LineBreakMode
-import com.jizhi.data.PoemFormatter
-import com.jizhi.data.local.SentenceEntity
+import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.core.model.LineBreakMode
+import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.core.model.LineFormatter
+import com.jizhi.core.data.db.SentenceEntity
 import kotlinx.coroutines.flow.collectLatest
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -363,7 +365,7 @@ fun SentenceCard(
                 Text(
                     text = stringResource(R.string.format_dynasty_author, sentence.dynasty, sentence.author) + stringResource(R.string.format_title, sentence.title),
                     style = MaterialTheme.typography.labelMedium,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalAppFontFamily.current,
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -380,9 +382,9 @@ fun SentenceCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             val formattedContent = remember(sentence.content, lineBreakMode) {
-                PoemFormatter.format(sentence.content, lineBreakMode)
+                LineFormatter.format(sentence.content, lineBreakMode)
             }
-            val lines = remember(formattedContent) { PoemFormatter.splitLines(formattedContent) }
+            val lines = remember(formattedContent) { LineFormatter.split(formattedContent) }
 
             if (lines.size > 1) {
                 Column {
@@ -391,7 +393,7 @@ fun SentenceCard(
                             text = line,
                             style = MaterialTheme.typography.bodyLarge,
                             fontSize = 18.sp,
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = LocalAppFontFamily.current,
                             lineHeight = 32.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -412,7 +414,7 @@ fun SentenceCard(
                     text = formattedContent,
                     style = MaterialTheme.typography.bodyLarge,
                     fontSize = 18.sp,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalAppFontFamily.current,
                     lineHeight = 32.sp,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 3,

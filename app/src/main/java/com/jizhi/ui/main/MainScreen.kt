@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,9 +53,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.R
-import com.jizhi.data.PoemFormatter
-import com.jizhi.data.WidgetPreferences
-import com.jizhi.data.local.SentenceEntity
+import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.core.model.LineBreakMode
+import com.jizhi.core.model.LineFormatter
+import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.db.SentenceEntity
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collectLatest
 
@@ -71,16 +75,14 @@ fun MainScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val shouldLoadFromWidget = fromWidget || (mainActivity?.pendingWidgetLaunch == true)
+    // 小组件进入标记用「只增不减的计数」而非布尔量：
+    // 布尔量复位会让本 LaunchedEffect 重启，导致加载两次、
+    // 并用网络结果覆盖小组件刚展示的句子。
+    val widgetLaunchToken = mainActivity?.widgetLaunchToken ?: 0
 
-    LaunchedEffect(shouldLoadFromWidget) {
-        if (shouldLoadFromWidget) {
-            viewModel.processIntent(
-                MainIntent.LoadTodaySentence(
-                    fromWidget = true,
-                    onWidgetLoadComplete = { mainActivity?.resetWidgetLaunch() }
-                )
-            )
+    LaunchedEffect(fromWidget, widgetLaunchToken) {
+        if (fromWidget || widgetLaunchToken > 0) {
+            viewModel.processIntent(MainIntent.LoadTodaySentence(fromWidget = true))
         } else {
             viewModel.processIntent(MainIntent.LoadTodaySentence(fromWidget = false))
         }
@@ -180,7 +182,9 @@ fun MainScreen(
                 state.sentence != null -> {
                     MainContent(
                         sentence = state.sentence!!,
+                        lineBreakModeState = state.lineBreakMode,
                         onRefresh = { viewModel.processIntent(MainIntent.Refresh) },
+                        onShuffle = { viewModel.processIntent(MainIntent.Shuffle) },
                         onSentenceClick = {
                             viewModel.processIntent(
                                 MainIntent.NavigateToDetail(
@@ -209,23 +213,16 @@ private fun LoadingContent() {
 @Composable
 private fun MainContent(
     sentence: SentenceEntity,
+    lineBreakModeState: LineBreakMode,
     onRefresh: () -> Unit,
+    onShuffle: () -> Unit,
     onSentenceClick: () -> Unit
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = rememberCoroutineScope()
-    var lineBreakMode by remember { mutableStateOf<com.jizhi.data.LineBreakMode?>(null) }
-    LaunchedEffect(Unit) {
-        lineBreakMode = scope.async {
-            WidgetPreferences(context).getLineBreakMode()
-        }.await()
+    // 换行模式由 ViewModel 从设置订阅而来，Composable 不直接碰数据层
+    val formattedContent = remember(sentence.content, lineBreakModeState) {
+        LineFormatter.format(sentence.content, lineBreakModeState)
     }
-    val formattedContent = remember(sentence.content, lineBreakMode) {
-        lineBreakMode?.let { mode ->
-            PoemFormatter.format(sentence.content, mode)
-        } ?: sentence.content
-    }
-    val lines = remember(formattedContent) { PoemFormatter.splitLines(formattedContent) }
+    val lines = remember(formattedContent) { LineFormatter.split(formattedContent) }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally
@@ -254,7 +251,7 @@ private fun MainContent(
                             fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center,
                             lineHeight = 48.sp,
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = LocalAppFontFamily.current,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -265,7 +262,7 @@ private fun MainContent(
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
                         lineHeight = 48.sp,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = LocalAppFontFamily.current,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -283,7 +280,7 @@ private fun MainContent(
                     text = sentence.title,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalAppFontFamily.current,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -293,7 +290,7 @@ private fun MainContent(
                 Text(
                     text = stringResource(R.string.format_dynasty_author, sentence.dynasty, sentence.author),
                     fontSize = 13.sp,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalAppFontFamily.current,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
@@ -302,14 +299,26 @@ private fun MainContent(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        Button(
-            onClick = onRefresh,
-            modifier = Modifier
-                .height(52.dp)
-                .widthIn(min = 120.dp),
-            shape = RoundedCornerShape(26.dp)
-        ) {
-            Text(stringResource(R.string.refresh_button))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(
+                onClick = onShuffle,
+                modifier = Modifier
+                    .height(52.dp)
+                    .widthIn(min = 120.dp),
+                shape = RoundedCornerShape(26.dp)
+            ) {
+                Text(stringResource(R.string.shuffle_button))
+            }
+
+            OutlinedButton(
+                onClick = onRefresh,
+                modifier = Modifier
+                    .height(52.dp)
+                    .widthIn(min = 100.dp),
+                shape = RoundedCornerShape(26.dp)
+            ) {
+                Text(stringResource(R.string.refresh_button))
+            }
         }
     }
 }

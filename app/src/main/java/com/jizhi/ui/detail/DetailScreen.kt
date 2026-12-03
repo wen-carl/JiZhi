@@ -48,12 +48,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.jizhi.data.LineBreakMode
-import com.jizhi.data.PoemType
-import com.jizhi.data.WidgetPreferences
-import com.jizhi.data.detectPoemType
-import com.jizhi.data.local.SentenceEntity
+import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.core.model.LineBreakMode
+import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.core.model.CiTitlesLoader
+import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.core.model.PoemType
+import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.core.model.PoemTypeDetector
+import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.db.SentenceEntity
 import kotlinx.coroutines.flow.collectLatest
+import com.jizhi.core.model.Highlighter
+import com.jizhi.core.model.LineFormatter
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -65,8 +72,6 @@ fun DetailScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    var intentData by remember { mutableStateOf<IntentDataHolder?>(null) }
-
     LaunchedEffect(Unit) {
         viewModel.sideEffect.collectLatest { effect ->
             when (effect) {
@@ -76,7 +81,7 @@ fun DetailScreen(
     }
 
     LaunchedEffect(sentenceId) {
-        viewModel.processIntent(DetailIntent.LoadSentence(sentenceId, intentData))
+        viewModel.processIntent(DetailIntent.LoadSentence(sentenceId))
     }
 
     Scaffold(
@@ -142,6 +147,7 @@ fun DetailScreen(
             state.sentence != null -> {
                 DetailContent(
                     sentence = state.sentence!!,
+                    lineBreakMode = state.lineBreakMode,
                     modifier = Modifier.padding(paddingValues)
                 )
             }
@@ -153,16 +159,19 @@ fun DetailScreen(
 @Composable
 private fun DetailContent(
     sentence: SentenceEntity,
+    lineBreakMode: LineBreakMode,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    var lineBreakMode by remember { mutableStateOf<LineBreakMode?>(null) }
-    LaunchedEffect(Unit) {
-        lineBreakMode = WidgetPreferences(context).getLineBreakMode()
-    }
+
+    val poemTypeDetector = remember { PoemTypeDetector(CiTitlesLoader.loadDefault()) }
 
     val poemType = remember(sentence.title, sentence.content) {
-        detectPoemType(sentence.title, sentence.content)
+        // 判定必须基于**全文**：句式是否整齐是区分诗与词的关键，
+        // 而短句只有一行，无法据此判断。
+        poemTypeDetector.detect(
+            sentence.title,
+            sentence.originContentList.joinToString("\n").ifBlank { sentence.content }
+        )
     }
 
     val highlightedContent = remember(sentence.content) {
@@ -198,7 +207,7 @@ private fun DetailContent(
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalAppFontFamily.current,
                     lineHeight = 36.sp
                 )
 
@@ -207,7 +216,7 @@ private fun DetailContent(
                 Text(
                     text = "【${sentence.dynasty}】${sentence.author}",
                     fontSize = 16.sp,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalAppFontFamily.current,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
@@ -223,26 +232,22 @@ private fun DetailContent(
                         val displayLines = sentence.originContentList.ifEmpty {
                             listOf(sentence.content)
                         }
-                        if (lineBreakMode != null) {
-                            PoemContent(
-                                originLines = displayLines,
-                                highlightedContent = highlightedContent,
-                                lineBreakMode = lineBreakMode!!
-                            )
-                        }
+                        PoemContent(
+                            originLines = displayLines,
+                            highlightedContent = highlightedContent,
+                            lineBreakMode = lineBreakMode
+                        )
                     }
 
                     PoemType.CI -> {
                         val displayLines = sentence.originContentList.ifEmpty {
                             listOf(sentence.content)
                         }
-                        if (lineBreakMode != null) {
-                            CiContent(
-                                originLines = displayLines,
-                                highlightedContent = highlightedContent,
-                                lineBreakMode = lineBreakMode!!
-                            )
-                        }
+                        CiContent(
+                            originLines = displayLines,
+                            highlightedContent = highlightedContent,
+                            lineBreakMode = lineBreakMode
+                        )
                     }
                 }
             }
@@ -357,49 +362,24 @@ private fun PoemContent(
     lineBreakMode: LineBreakMode,
     modifier: Modifier = Modifier
 ) {
-    val cleanHighlight = highlightedContent.replace("[，。！？、]".toRegex(), "").trim()
-
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.fillMaxWidth()
     ) {
         originLines.forEach { line ->
-            val displayText = when (lineBreakMode) {
-                LineBreakMode.DEFAULT -> line
-                LineBreakMode.AUTO_PUNCTUATION -> {
-                    if (line.length <= 20) {
-                        line.replace("。", "。\n")
-                            .replace("，", "，\n")
-                            .replace("！", "！\n")
-                            .replace("？", "？\n")
-                            .trim()
-                    } else {
-                        line
-                    }
-                }
+            // 换行规则统一由 LineFormatter 实现，此处不再重复一份
+            val segments = LineFormatter.split(
+                LineFormatter.format(line, lineBreakMode)
+            )
 
-                LineBreakMode.FORCE_PUNCTUATION -> {
-                    val result = StringBuilder()
-                    line.forEachIndexed { index, char ->
-                        result.append(char)
-                        if (char == '，' || (char == '。' && index < line.length - 1)) {
-                            result.append('\n')
-                        }
-                    }
-                    result.toString().trim()
-                }
-            }
-
-            displayText.split("\n").forEach { segment ->
-                if (segment.isNotBlank()) {
-                    Text(
-                        text = buildAnnotatedStringWithHighlight(segment, cleanHighlight),
-                        fontSize = 24.sp,
-                        fontFamily = FontFamily.Serif,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 36.sp
-                    )
-                }
+            segments.forEach { segment ->
+                Text(
+                    text = buildAnnotatedStringWithHighlight(segment, highlightedContent),
+                    fontSize = 24.sp,
+                    fontFamily = LocalAppFontFamily.current,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 36.sp
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -414,28 +394,20 @@ private fun CiContent(
     lineBreakMode: LineBreakMode,
     modifier: Modifier = Modifier
 ) {
-    val cleanHighlight = highlightedContent.replace("[，。！？、]".toRegex(), "").trim()
-
     Column(modifier = modifier.fillMaxWidth()) {
         originLines.forEach { line ->
-            val segments = mutableListOf<String>()
-            val sb = StringBuilder()
-            for (char in line) {
-                sb.append(char)
-                if (char in "，。！？、") {
-                    segments.add(sb.toString().trim())
-                    sb.clear()
-                }
-            }
-            if (sb.isNotEmpty()) {
-                segments.add(sb.toString().trim())
+            // 词以标点为界分行是固有排版；其余两档换行模式同样走 LineFormatter
+            val segments = if (lineBreakMode == LineBreakMode.DEFAULT) {
+                LineFormatter.splitByPunctuation(line)
+            } else {
+                LineFormatter.split(LineFormatter.format(line, lineBreakMode))
             }
 
             segments.forEach { segment ->
                 Text(
-                    text = buildAnnotatedStringWithHighlight(segment, cleanHighlight),
+                    text = buildAnnotatedStringWithHighlight(segment, highlightedContent),
                     fontSize = 22.sp,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalAppFontFamily.current,
                     lineHeight = 36.sp
                 )
 
@@ -447,25 +419,28 @@ private fun CiContent(
     }
 }
 
+/**
+ * 构建带高亮的文本
+ *
+ * 高亮的是「今日短句」本身，而不是整行加粗。
+ * 短句在全文中的位置由 [Highlighter.find] 精确定位
+ * （短句的标点与原文可能错位，故用允许标点插入的匹配）。
+ */
 @Composable
 private fun buildAnnotatedStringWithHighlight(
     text: String,
     highlight: String
 ): AnnotatedString {
-    return if (highlight.isNotEmpty()) {
-        val cleanText = text.replace("[，。！？、]".toRegex(), "").trim()
-        val isMatch = cleanText.contains(highlight) ||
-                highlight.contains(cleanText) ||
-                (highlight.length >= 4 && cleanText.contains(highlight.take(4)))
+    if (highlight.isEmpty()) return AnnotatedString(text)
 
-        if (isMatch) {
-            AnnotatedString.Builder(text).apply {
-                addStyle(SpanStyle(fontWeight = FontWeight.Bold), 0, text.length)
-            }.toAnnotatedString()
-        } else {
-            AnnotatedString(text)
-        }
-    } else {
-        AnnotatedString(text)
-    }
+    val range = Highlighter.find(text, highlight)
+        ?: return AnnotatedString(text)
+
+    return AnnotatedString.Builder(text).apply {
+        addStyle(
+            SpanStyle(fontWeight = FontWeight.Bold),
+            range.first,
+            range.last + 1
+        )
+    }.toAnnotatedString()
 }

@@ -5,8 +5,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,12 +48,10 @@ object LocaleManager {
         _currentLanguage.value = language
         _currentLocale.value = resolveLocale(language)
 
-        val localeList = when (language) {
-            LanguageConstants.Language.CHINESE.value -> LocaleListCompat.create(Locale.SIMPLIFIED_CHINESE)
-            LanguageConstants.Language.ENGLISH.value -> LocaleListCompat.create(Locale.ENGLISH)
-            else -> LocaleListCompat.getEmptyLocaleList()
-        }
-        AppCompatDelegate.setApplicationLocales(localeList)
+        // 不调用 AppCompatDelegate.setApplicationLocales：
+        // 应用主题是 android:Theme.Material.Light.NoActionBar（非 AppCompat），
+        // 且 MainActivity 继承 ComponentActivity，该调用从不生效。
+        // 实际生效的路径是 attachBaseContext + onResume 里的 recreate()。
 
         notifyLanguageChanged()
     }

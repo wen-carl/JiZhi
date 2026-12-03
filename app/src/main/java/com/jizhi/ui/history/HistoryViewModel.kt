@@ -5,10 +5,10 @@ import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jizhi.data.WidgetPreferences
-import com.jizhi.data.local.SentenceEntity
-import com.jizhi.data.remote.JinrishiciClient
-import com.jizhi.repository.SentenceRepository
+import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.db.SentenceEntity
+import com.jizhi.core.data.prefs.WidgetCache
+import com.jizhi.core.data.repo.SentenceRepository
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,7 +26,9 @@ import javax.inject.Inject
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val repository: SentenceRepository
+    private val repository: SentenceRepository,
+    private val widgetPreferences: WidgetPreferences,
+    private val widgetCache: WidgetCache
 ) : ViewModel() {
 
     private val TAG = "HistoryViewModel"
@@ -60,7 +62,7 @@ class HistoryViewModel @Inject constructor(
 
     private fun observeLineBreakMode() {
         viewModelScope.launch {
-            WidgetPreferences(context).getLineBreakModeFlow().collectLatest { mode ->
+            widgetPreferences.getLineBreakModeFlow().collectLatest { mode ->
                 _state.update { it.copy(lineBreakMode = mode) }
             }
         }
@@ -138,8 +140,7 @@ class HistoryViewModel @Inject constructor(
     private fun updateWidget(sentence: SentenceEntity) {
         viewModelScope.launch {
             try {
-                JinrishiciClient.saveTodaySentenceForWidget(
-                    context = context,
+                widgetCache.saveTodaySentence(
                     id = sentence.id,
                     content = sentence.content,
                     originContentList = sentence.originContentList,
