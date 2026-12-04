@@ -9,7 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jizhi.R
 import com.jizhi.core.data.prefs.WidgetCache
-import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.prefs.DefaultWidgetPreferences
 import com.jizhi.testing.FakeSentenceRepository
 import com.jizhi.testing.fakeSentence
 import com.jizhi.ui.main.MainScreen
@@ -54,7 +54,7 @@ class MainScreenTest {
     private fun viewModel(repository: FakeSentenceRepository) = MainViewModel(
         context = context,
         repository = repository,
-        widgetPreferences = WidgetPreferences(context),
+        widgetPreferences = DefaultWidgetPreferences(context),
         widgetCache = WidgetCache(context)
     )
 

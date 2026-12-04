@@ -1,9 +1,10 @@
 package com.jizhi.ui.main
 
 import android.content.Context
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.jizhi.core.data.prefs.WidgetCache
-import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.testing.FakeWidgetPreferences
 import com.jizhi.core.data.repo.SentenceRepository
 import com.jizhi.testing.FakeSentenceRepository
 import com.jizhi.testing.fakeSentence
@@ -43,6 +44,19 @@ class MainViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    /**
+     * 持有 ViewModel，以便在用例结束时真正地清理它
+     *
+     * ViewModel 的 init 里订阅了一次「永不结束」的换行模式流。
+     * 不清理的话，这个订阅会跨用例泄漏 —— 它恢复时读 Dispatchers.Main，
+     * 与下一个用例的 Dispatchers.setMain 撞车，
+     * kotlinx-coroutines-test 会直接抛并发异常。
+     *
+     * ViewModelStore.clear() 会触发 onCleared() → 取消 viewModelScope
+     * → 订阅随之终止，竞态从根上消失，不需要任何重试或等待。
+     */
+    private val viewModelStore = ViewModelStore()
+
     @Before
     fun setUp() {
         // viewModelScope 默认跑在 Dispatchers.Main.immediate，
@@ -58,9 +72,9 @@ class MainViewModelTest {
     private fun viewModel(repository: SentenceRepository) = MainViewModel(
         context = context,
         repository = repository,
-        widgetPreferences = WidgetPreferences(context),
+        widgetPreferences = FakeWidgetPreferences(),
         widgetCache = WidgetCache(context)
-    )
+    ).also { viewModelStore.put("vm", it) }
 
     @Test
     fun `初始状态是加载中且既没有诗句也没有错误`() = runTest(testDispatcher) {

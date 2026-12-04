@@ -9,7 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jizhi.R
 import com.jizhi.core.data.prefs.WidgetCache
-import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.prefs.DefaultWidgetPreferences
 import com.jizhi.testing.FakeSentenceRepository
 import com.jizhi.testing.fakeSentence
 import com.jizhi.ui.detail.DetailScreen
@@ -40,7 +40,7 @@ class DetailScreenTest {
             context = context,
             repository = repository,
             widgetCache = WidgetCache(context),
-            widgetPreferences = WidgetPreferences(context)
+            widgetPreferences = DefaultWidgetPreferences(context)
         )
 
         composeTestRule.setContent {
@@ -76,7 +76,7 @@ class DetailScreenTest {
             context = context,
             repository = repository,
             widgetCache = WidgetCache(context),
-            widgetPreferences = WidgetPreferences(context)
+            widgetPreferences = DefaultWidgetPreferences(context)
         )
 
         composeTestRule.setContent {
@@ -105,7 +105,7 @@ class DetailScreenTest {
             context = context,
             repository = repository,
             widgetCache = WidgetCache(context),
-            widgetPreferences = WidgetPreferences(context)
+            widgetPreferences = DefaultWidgetPreferences(context)
         )
 
         composeTestRule.setContent {

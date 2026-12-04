@@ -5,7 +5,6 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jizhi.core.data.prefs.WidgetPreferences
-import com.jizhi.core.data.prefs.DataStoreManager
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import com.jizhi.worker.SentenceUpdateWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -96,7 +95,7 @@ class SettingViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update {
                 it.copy(
-                    selectedInterval = DataStoreManager.getUpdateIntervalHours(context),
+                    selectedInterval = widgetPreferences.getUpdateIntervalHours(),
                     historyKeepCount = widgetPreferences.getHistoryKeepCount(),
                     themeMode = ThemeManager.config.value.mode,
                     themePalette = ThemeManager.config.value.palette,
@@ -112,7 +111,7 @@ class SettingViewModel @Inject constructor(
 
     private fun updateInterval(hours: Float) {
         viewModelScope.launch {
-            DataStoreManager.saveUpdateIntervalHours(context, hours)
+            widgetPreferences.saveUpdateIntervalHours(hours)
             SentenceUpdateWorker.scheduleUpdate(context, hours)
             _state.update { it.copy(selectedInterval = hours, showIntervalSheet = false) }
         }

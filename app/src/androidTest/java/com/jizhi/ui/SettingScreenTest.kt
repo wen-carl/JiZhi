@@ -9,7 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jizhi.R
 import com.jizhi.core.data.db.JiZhiDatabase
-import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.prefs.DefaultWidgetPreferences
 import com.jizhi.core.data.repo.HistoryCleaner
 import com.jizhi.core.model.PaletteId
 import com.jizhi.core.model.ThemeMode
@@ -47,7 +47,7 @@ class SettingScreenTest {
 
     private fun viewModel() = SettingViewModel(
         context = context,
-        widgetPreferences = WidgetPreferences(context),
+        widgetPreferences = DefaultWidgetPreferences(context),
         historyCleaner = HistoryCleaner(database.sentenceDao(), Dispatchers.IO)
     )
 

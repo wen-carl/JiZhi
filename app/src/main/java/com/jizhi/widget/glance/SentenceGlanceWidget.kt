@@ -32,7 +32,7 @@ import com.jizhi.LocaleManager
 import com.jizhi.R
 import com.jizhi.core.model.LineBreakMode
 import com.jizhi.core.model.LineFormatter
-import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.prefs.DefaultWidgetPreferences
 import com.jizhi.core.data.prefs.DataStoreManager
 import com.jizhi.ui.main.DefaultSentences
 import com.jizhi.ui.main.MainActivity
@@ -41,7 +41,7 @@ import com.jizhi.ui.SentenceText
 class SentenceGlanceWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val preferences = WidgetPreferences(context)
+        val preferences = DefaultWidgetPreferences(context)
 
         // 小组件不在 Activity 里，拿不到 attachBaseContext 改过的 locale ——
         // 这里按应用内设置的语言重新包一层，取文案才不会串语言
