@@ -1,5 +1,6 @@
 package com.jizhi.ui.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
@@ -55,33 +56,6 @@ fun JiZhiNavGraph(
             )
         }
 
-        composable(
-            route = "${NavRoutes.MAIN}?fromWidget={fromWidget}",
-            arguments = listOf(
-                navArgument("fromWidget") {
-                    type = NavType.BoolType
-                    defaultValue = false
-                }
-            )
-        ) { backStackEntry ->
-            val fromWidget = backStackEntry.arguments?.getBoolean("fromWidget") ?: false
-            val viewModel: MainViewModel = hiltViewModel()
-            MainScreen(
-                viewModel = viewModel,
-                fromWidget = fromWidget,
-                mainActivity = mainActivity,
-                onNavigateToHistory = {
-                    navController.navigate(NavRoutes.HISTORY)
-                },
-                onNavigateToSettings = {
-                    navController.navigate(NavRoutes.SETTING)
-                },
-                onNavigateToDetail = { sentenceId ->
-                    navController.navigate(NavRoutes.detailRoute(sentenceId))
-                }
-            )
-        }
-
         composable(NavRoutes.HISTORY) {
             val viewModel: HistoryViewModel = hiltViewModel()
             HistoryScreen(
@@ -94,12 +68,15 @@ fun JiZhiNavGraph(
         }
 
         composable(
-            route = NavRoutes.detailRoute("{sentenceId}"),
+            route = NavRoutes.DETAIL_PATTERN,
             arguments = listOf(
                 navArgument("sentenceId") { type = NavType.StringType }
             )
         ) { backStackEntry ->
-            val sentenceId = backStackEntry.arguments?.getString("sentenceId") ?: ""
+            // 参数在拼路由时转义过，这里解回来
+            val sentenceId = Uri.decode(
+                backStackEntry.arguments?.getString("sentenceId").orEmpty()
+            )
             val viewModel: DetailViewModel = hiltViewModel()
             DetailScreen(
                 viewModel = viewModel,
@@ -133,12 +110,14 @@ fun JiZhiNavGraph(
         }
 
         composable(
-            route = NavRoutes.colorPickerRoute("{slot}"),
+            route = NavRoutes.COLOR_PICKER_PATTERN,
             arguments = listOf(
                 navArgument("slot") { type = NavType.StringType }
             )
         ) { backStackEntry ->
-            val slotKey = backStackEntry.arguments?.getString("slot") ?: ThemeSlot.PRIMARY.key
+            val slotKey = Uri.decode(
+                backStackEntry.arguments?.getString("slot").orEmpty()
+            )
             ColorPickerScreen(
                 viewModel = customThemeViewModel,
                 slot = ThemeSlot.fromKey(slotKey),
