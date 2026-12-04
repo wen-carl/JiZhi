@@ -47,7 +47,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +89,6 @@ fun SettingScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         viewModel.processIntent(SettingIntent.LoadSettings)
@@ -551,10 +549,10 @@ private fun IntervalBottomSheet(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
             )
 
-            UpdateIntervalOptions.options.forEachIndexed { index, (hours, displayText) ->
+            UpdateIntervalOptions.options.forEachIndexed { index, hours ->
                 Column {
                     ListItem(
-                        headlineContent = { Text(displayText) },
+                        headlineContent = { Text(updateIntervalLabel(hours)) },
                         trailingContent = {
                             if (selectedInterval == hours) {
                                 Icon(
@@ -590,10 +588,10 @@ private fun KeepCountBottomSheet(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
             )
 
-            HistoryKeepCountOptions.options.forEachIndexed { index, (count, displayText) ->
+            HistoryKeepCountOptions.options.forEachIndexed { index, count ->
                 Column {
                     ListItem(
-                        headlineContent = { Text(displayText) },
+                        headlineContent = { Text(keepCountLabel(count)) },
                         trailingContent = {
                             if (selectedCount == count) {
                                 Icon(
@@ -937,13 +935,13 @@ private fun AddFontDialog(
         text = {
             Column {
                 Text(
-                    text = "选择字体文件（.ttf 或 .otf 格式）",
+                    text = stringResource(R.string.add_custom_font_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "提示：自定义字体会应用到整个应用，包括首页、详情页、历史记录和小组件。",
+                    text = stringResource(R.string.custom_font_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1077,9 +1075,3 @@ private fun copyFontToPrivateDir(context: Context, uri: Uri): String? {
     }
 }
 
-
-private fun getKeepCountDisplayText(keepCount: Int): String =
-    HistoryKeepCountOptions.options
-        .firstOrNull { it.first == keepCount }
-        ?.second
-        ?: "保留最近 $keepCount 条"

@@ -1,12 +1,15 @@
 package com.jizhi.ui.detail
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jizhi.R
 import com.jizhi.core.data.prefs.WidgetCache
-import com.jizhi.core.data.prefs.toEntity
+import com.jizhi.core.data.prefs.toDomain
 import com.jizhi.core.data.prefs.WidgetPreferences
 import com.jizhi.core.data.repo.SentenceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -20,6 +23,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class DetailViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val repository: SentenceRepository,
     private val widgetCache: WidgetCache,
     private val widgetPreferences: WidgetPreferences
@@ -51,7 +55,7 @@ class DetailViewModel @Inject constructor(
 
     private fun loadSentence(sentenceId: String) {
         if (sentenceId.isEmpty()) {
-            _state.update { it.copy(isLoading = false, error = "无效的诗句 ID") }
+            _state.update { it.copy(isLoading = false, error = context.getString(R.string.error_invalid_id)) }
             return
         }
 
@@ -65,7 +69,7 @@ class DetailViewModel @Inject constructor(
             val sentence = fromDb
                 ?: widgetCache.getSentenceDetail()
                     ?.takeIf { it.id == sentenceId }
-                    ?.toEntity()
+                    ?.toDomain()
 
             if (sentence != null) {
                 _state.update {
@@ -77,7 +81,7 @@ class DetailViewModel @Inject constructor(
                     )
                 }
             } else {
-                _state.update { it.copy(isLoading = false, error = "未找到该诗句") }
+                _state.update { it.copy(isLoading = false, error = context.getString(R.string.error_not_found)) }
             }
         }
     }
@@ -97,7 +101,7 @@ class DetailViewModel @Inject constructor(
             } catch (e: Exception) {
                 // 收藏失败不应把整页诗词替换成错误页 ——
                 // 改为发出提示，保留原有内容
-                _sideEffect.emit(DetailSideEffect.ShowToast("收藏操作失败"))
+                _sideEffect.emit(DetailSideEffect.ShowToast(context.getString(R.string.error_favorite_failed)))
             }
         }
     }

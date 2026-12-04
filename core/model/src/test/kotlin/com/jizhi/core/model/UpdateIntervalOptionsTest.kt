@@ -36,8 +36,8 @@ class UpdateIntervalOptionsTest {
     @Test
     fun `换算结果不会小于 WorkManager 的下限`() {
         UpdateIntervalOptions.options
-            .filter { it.first > 0 }
-            .forEach { (hours, _) ->
+            .filter { it > 0 }
+            .forEach { hours ->
                 assertTrue(
                     "$hours 小时换算后应不少于 15 分钟",
                     UpdateIntervalOptions.toMinutes(hours) >= UpdateIntervalOptions.MIN_INTERVAL_MINUTES

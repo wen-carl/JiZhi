@@ -28,17 +28,24 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.jizhi.Constants
+import com.jizhi.LocaleManager
+import com.jizhi.R
 import com.jizhi.core.model.LineBreakMode
 import com.jizhi.core.model.LineFormatter
 import com.jizhi.core.data.prefs.WidgetPreferences
-import com.jizhi.core.model.getDefaultSentencesWithInfo
 import com.jizhi.core.data.prefs.DataStoreManager
+import com.jizhi.ui.main.DefaultSentences
 import com.jizhi.ui.main.MainActivity
+import com.jizhi.ui.SentenceText
 
 class SentenceGlanceWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val preferences = WidgetPreferences(context)
+
+        // 小组件不在 Activity 里，拿不到 attachBaseContext 改过的 locale ——
+        // 这里按应用内设置的语言重新包一层，取文案才不会串语言
+        val localizedContext = LocaleManager.updateLocaleContext(context)
 
         // 所有配置均为全局一份 —— 不按 GlanceId 分实例存储
         // （GlanceId.hashCode() 跨进程/重建不稳定，会导致多实例互相串配置）
@@ -48,12 +55,12 @@ class SentenceGlanceWidget : GlanceAppWidget() {
         val textSize = preferences.getWidgetTextSize()
         val fontFamily = preferences.getSelectedFontId()
 
-        val widgetData = loadWidgetData(context, lineBreakMode)
+        val widgetData = loadWidgetData(localizedContext, lineBreakMode)
 
         provideContent {
             GlanceTheme {
                 SentenceWidgetContent(
-                    context = context,
+                    context = localizedContext,
                     widgetData = widgetData,
                     textColor = textColor,
                     backgroundColor = backgroundColor,
@@ -70,15 +77,15 @@ class SentenceGlanceWidget : GlanceAppWidget() {
         return if (cachedData.content.isNotEmpty()) {
             WidgetData(
                 content = LineFormatter.format(cachedData.content, lineBreakMode, 15),
-                title = cachedData.title.ifEmpty { "诗词" },
-                dynastyAuthor = "【${cachedData.dynasty.ifEmpty { "未知" }}】${cachedData.author.ifEmpty { "未知" }}"
+                title = SentenceText.title(context, cachedData.title),
+                dynastyAuthor = SentenceText.dynastyAuthor(context, cachedData.dynasty, cachedData.author)
             )
         } else {
-            val default = getDefaultSentencesWithInfo().random()
+            val default = DefaultSentences.withInfo(context).random()
             WidgetData(
                 content = default.content,
                 title = default.title,
-                dynastyAuthor = "【${default.dynasty}】${default.author}"
+                dynastyAuthor = SentenceText.dynastyAuthor(context, default.dynasty, default.author)
             )
         }
     }
@@ -140,7 +147,7 @@ private fun SentenceWidgetContent(
             Spacer(modifier = GlanceModifier.padding(vertical = 10.dp))
 
             Text(
-                text = "《${widgetData.title}》",
+                text = context.getString(R.string.format_title_poem, widgetData.title),
                 style = TextStyle(
                     color = ColorProvider(metaColor),
                     fontSize = (textSize - 1).sp,

@@ -2,12 +2,13 @@ package com.jizhi.core.data.prefs
 
 import android.content.Context
 import android.graphics.Typeface
+import com.jizhi.core.data.di.IoDispatcher
 import com.jizhi.core.model.FontOption
 import com.jizhi.core.model.FontOptions
 import com.jizhi.core.model.HistoryKeepCountOptions
 import com.jizhi.core.model.LineBreakMode
-import com.jizhi.core.model.WidgetColors
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -24,24 +25,22 @@ import javax.inject.Singleton
  */
 @Singleton
 class WidgetPreferences @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    // 默认值让手工构造（小组件组件、测试）无需关心调度器；
+    // Hilt 注入时会用 @IoDispatcher 绑定替换它。
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
-
-    companion object {
-        val BACKGROUND_COLORS = WidgetColors.BACKGROUND_COLORS
-        val TEXT_COLORS = WidgetColors.TEXT_COLORS
-    }
 
     // ==================== 换行模式 ====================
 
     fun getLineBreakModeFlow(): Flow<LineBreakMode> =
         DataStoreManager.getLineBreakModeFlow(context).map { LineBreakMode.fromValue(it) }
 
-    suspend fun getLineBreakMode(): LineBreakMode = withContext(Dispatchers.IO) {
+    suspend fun getLineBreakMode(): LineBreakMode = withContext(ioDispatcher) {
         LineBreakMode.fromValue(DataStoreManager.getLineBreakMode(context))
     }
 
-    suspend fun saveLineBreakMode(mode: LineBreakMode) = withContext(Dispatchers.IO) {
+    suspend fun saveLineBreakMode(mode: LineBreakMode) = withContext(ioDispatcher) {
         DataStoreManager.saveLineBreakMode(context, mode.value)
     }
 
@@ -50,22 +49,22 @@ class WidgetPreferences @Inject constructor(
     fun getWidgetBackgroundColorFlow(): Flow<Int> =
         DataStoreManager.getWidgetBackgroundColorFlow(context).map { it.toInt() }
 
-    suspend fun getWidgetBackgroundColor(): Int = withContext(Dispatchers.IO) {
+    suspend fun getWidgetBackgroundColor(): Int = withContext(ioDispatcher) {
         DataStoreManager.getWidgetBackgroundColor(context).toInt()
     }
 
-    suspend fun saveWidgetBackgroundColor(color: Int) = withContext(Dispatchers.IO) {
+    suspend fun saveWidgetBackgroundColor(color: Int) = withContext(ioDispatcher) {
         DataStoreManager.saveWidgetBackgroundColor(context, color.toLong())
     }
 
     fun getWidgetTextColorFlow(): Flow<Int> =
         DataStoreManager.getWidgetTextColorFlow(context).map { it.toInt() }
 
-    suspend fun getWidgetTextColor(): Int = withContext(Dispatchers.IO) {
+    suspend fun getWidgetTextColor(): Int = withContext(ioDispatcher) {
         DataStoreManager.getWidgetTextColor(context).toInt()
     }
 
-    suspend fun saveWidgetTextColor(color: Int) = withContext(Dispatchers.IO) {
+    suspend fun saveWidgetTextColor(color: Int) = withContext(ioDispatcher) {
         DataStoreManager.saveWidgetTextColor(context, color.toLong())
     }
 
@@ -73,11 +72,11 @@ class WidgetPreferences @Inject constructor(
 
     fun getWidgetTextSizeFlow(): Flow<Int> = DataStoreManager.getWidgetTextSizeFlow(context)
 
-    suspend fun getWidgetTextSize(): Int = withContext(Dispatchers.IO) {
+    suspend fun getWidgetTextSize(): Int = withContext(ioDispatcher) {
         DataStoreManager.getWidgetTextSize(context)
     }
 
-    suspend fun saveWidgetTextSize(size: Int) = withContext(Dispatchers.IO) {
+    suspend fun saveWidgetTextSize(size: Int) = withContext(ioDispatcher) {
         DataStoreManager.saveWidgetTextSize(context, size)
     }
 
@@ -85,11 +84,11 @@ class WidgetPreferences @Inject constructor(
 
     fun getSelectedFontIdFlow(): Flow<String> = DataStoreManager.getSelectedFontIdFlow(context)
 
-    suspend fun getSelectedFontId(): String = withContext(Dispatchers.IO) {
+    suspend fun getSelectedFontId(): String = withContext(ioDispatcher) {
         DataStoreManager.getSelectedFontId(context)
     }
 
-    suspend fun saveSelectedFontId(fontId: String) = withContext(Dispatchers.IO) {
+    suspend fun saveSelectedFontId(fontId: String) = withContext(ioDispatcher) {
         DataStoreManager.saveSelectedFontId(context, fontId)
     }
 
@@ -118,19 +117,19 @@ class WidgetPreferences @Inject constructor(
             all.find { it.id == fontId } ?: FontOption("serif", "serif")
         }
 
-    suspend fun getCustomFontPaths(): List<String> = withContext(Dispatchers.IO) {
+    suspend fun getCustomFontPaths(): List<String> = withContext(ioDispatcher) {
         DataStoreManager.getCustomFontPaths(context)
     }
 
-    suspend fun addCustomFontPath(fontPath: String) = withContext(Dispatchers.IO) {
+    suspend fun addCustomFontPath(fontPath: String) = withContext(ioDispatcher) {
         DataStoreManager.addCustomFontPath(context, fontPath)
     }
 
-    suspend fun removeCustomFontPath(fontPath: String) = withContext(Dispatchers.IO) {
+    suspend fun removeCustomFontPath(fontPath: String) = withContext(ioDispatcher) {
         DataStoreManager.removeCustomFontPath(context, fontPath)
     }
 
-    suspend fun getAllOptions(): List<FontOption> = withContext(Dispatchers.IO) {
+    suspend fun getAllOptions(): List<FontOption> = withContext(ioDispatcher) {
         val customFonts = DataStoreManager.getCustomFontPaths(context).mapIndexed { index, path ->
             FontOption(
                 id = "custom_$index",
@@ -149,11 +148,11 @@ class WidgetPreferences @Inject constructor(
     fun getUpdateIntervalHoursFlow(): Flow<Float> =
         DataStoreManager.getUpdateIntervalHoursFlow(context)
 
-    suspend fun getUpdateIntervalHours(): Float = withContext(Dispatchers.IO) {
+    suspend fun getUpdateIntervalHours(): Float = withContext(ioDispatcher) {
         DataStoreManager.getUpdateIntervalHours(context)
     }
 
-    suspend fun saveUpdateIntervalHours(hours: Float) = withContext(Dispatchers.IO) {
+    suspend fun saveUpdateIntervalHours(hours: Float) = withContext(ioDispatcher) {
         DataStoreManager.saveUpdateIntervalHours(context, hours)
     }
 
@@ -161,11 +160,11 @@ class WidgetPreferences @Inject constructor(
 
     fun getHistoryKeepCountFlow(): Flow<Int> = DataStoreManager.getHistoryKeepCountFlow(context)
 
-    suspend fun getHistoryKeepCount(): Int = withContext(Dispatchers.IO) {
+    suspend fun getHistoryKeepCount(): Int = withContext(ioDispatcher) {
         DataStoreManager.getHistoryKeepCount(context)
     }
 
-    suspend fun saveHistoryKeepCount(count: Int) = withContext(Dispatchers.IO) {
+    suspend fun saveHistoryKeepCount(count: Int) = withContext(ioDispatcher) {
         DataStoreManager.saveHistoryKeepCount(context, count)
     }
 

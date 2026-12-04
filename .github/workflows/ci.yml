@@ -6,6 +6,8 @@ on:
     branches: [ main, master, develop ]
   pull_request:
     branches: [ main, master, develop ]
+  # 允许手动触发（例如版本升级后需要完整跑一遍验证）
+  workflow_dispatch:
 
 jobs:
   build:
@@ -23,6 +25,8 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: '17'
+        # 缓存 Gradle 依赖与 wrapper 分发，避免每次干净构建重复下载
+        cache: gradle
 
     # 3. 配置 Android SDK 36
     - name: 配置 Android SDK
@@ -41,6 +45,13 @@ jobs:
     # 6. 执行 lint 代码检查
     - name: 执行 Lint 检查
       run: ./gradlew lintDebug --stacktrace
+
+    # 6.5 构建 Release 包
+    #     R8 混淆、资源收缩、release 打包链路此前从未在 CI 中验证过，
+    #     意味着一次发版可能在 CI 全绿的假象下仍然构建失败。
+    #     无 keystore.properties 时产出未签名 APK —— 对验证打包链路足够。
+    - name: 构建 Release APK
+      run: ./gradlew assembleRelease --stacktrace
 
     # 7. 上传构建产物（即使构建失败也上传）
     - name: 上传构建产物
@@ -84,6 +95,8 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: '17'
+        # 缓存 Gradle 依赖与 wrapper 分发，避免每次干净构建重复下载
+        cache: gradle
 
     # 3. 配置 Android SDK
     - name: 配置 Android SDK

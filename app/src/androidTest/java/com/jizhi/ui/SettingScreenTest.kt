@@ -4,16 +4,21 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jizhi.R
+import com.jizhi.core.data.db.JiZhiDatabase
 import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.repo.HistoryCleaner
 import com.jizhi.core.model.PaletteId
 import com.jizhi.core.model.ThemeMode
 import com.jizhi.ui.setting.SettingScreen
 import com.jizhi.ui.setting.SettingViewModel
 import com.jizhi.ui.theme.JiZhiTheme
 import com.jizhi.ui.theme.ThemeManager
+import kotlinx.coroutines.Dispatchers
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -32,12 +37,24 @@ class SettingScreenTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    // 用内存数据库构造真实的 HistoryCleaner —— 它只依赖 SentenceDao，
+    // 内存库足够覆盖「改保留条数 → 裁剪历史」这条路径
+    private val database = Room.inMemoryDatabaseBuilder(context, JiZhiDatabase::class.java)
+        .allowMainThreadQueries()
+        .build()
+
     private fun str(resId: Int): String = context.getString(resId)
 
     private fun viewModel() = SettingViewModel(
         context = context,
-        widgetPreferences = WidgetPreferences(context)
+        widgetPreferences = WidgetPreferences(context),
+        historyCleaner = HistoryCleaner(database.sentenceDao(), Dispatchers.IO)
     )
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
 
     @Test
     fun 外观分组可见亮暗模式与配色主题() {

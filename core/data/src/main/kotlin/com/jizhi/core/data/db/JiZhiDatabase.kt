@@ -39,7 +39,11 @@ abstract class JiZhiDatabase : RoomDatabase() {
                     JiZhiDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .fallbackToDestructiveMigration()
+                    // 显式迁移，不用破坏式重建。
+                    // v0.0.1 发布的是 schema v1（列表字段以 ||| 分隔存储、
+                    // 多一列 isFromWidget），迁移到 v2 时必须保住用户的
+                    // 收藏标记与历史记录 —— 这两样无法从网络重新获取。
+                    .addMigrations(MIGRATION_1_2)
                     .build()
                 INSTANCE = instance
                 instance

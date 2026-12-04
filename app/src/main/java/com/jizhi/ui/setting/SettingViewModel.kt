@@ -28,7 +28,8 @@ import com.jizhi.core.model.ThemeMode
 @HiltViewModel
 class SettingViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val widgetPreferences: WidgetPreferences
+    private val widgetPreferences: WidgetPreferences,
+    private val historyCleaner: HistoryCleaner
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingState.initial())
@@ -125,7 +126,7 @@ class SettingViewModel @Inject constructor(
     private fun updateHistoryKeepCount(count: Int) {
         viewModelScope.launch {
             widgetPreferences.saveHistoryKeepCount(count)
-            HistoryCleaner.clean(context, count)
+            historyCleaner.clean(count)
             _state.update { it.copy(historyKeepCount = count, showKeepCountSheet = false) }
         }
     }

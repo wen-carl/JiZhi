@@ -1,10 +1,7 @@
 package com.jizhi.testing
 
-import com.jizhi.core.data.db.SentenceEntity
-import com.jizhi.core.data.remote.SentenceData
-import com.jizhi.core.data.remote.SentenceOrigin
-import com.jizhi.core.data.remote.SentenceResponse
 import com.jizhi.core.data.repo.SentenceRepository
+import com.jizhi.core.model.Sentence
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -16,7 +13,7 @@ import kotlinx.coroutines.flow.map
  * 假实现既能控制数据，又可作为 UI 测试的种子。
  */
 class FakeSentenceRepository(
-    initial: List<SentenceEntity> = emptyList()
+    initial: List<Sentence> = emptyList()
 ) : SentenceRepository {
 
     val sentences = MutableStateFlow(initial)
@@ -29,41 +26,28 @@ class FakeSentenceRepository(
     var networkCallCount = 0
         private set
 
-    override suspend fun getTodaySentence(): Result<SentenceResponse> {
+    override suspend fun getTodaySentence(): Result<Sentence> {
         networkCalled = true
         networkCallCount++
-        val entity = sentences.value.firstOrNull()
+        val sentence = sentences.value.firstOrNull()
             ?: return Result.failure(Exception("无数据"))
+        // 与真实仓库保持一致：
+        // - 朝代去掉末尾的「代」字（网络 DTO → 领域模型的统一映射）
+        // - 不携带本地收藏状态（收藏由 getSentenceByIdFlow 的订阅流回填）
         return Result.success(
-            SentenceResponse(
-                status = "success",
-                data = SentenceData(
-                    id = entity.id,
-                    content = entity.content,
-                    popularity = entity.popularity,
-                    origin = SentenceOrigin(
-                        title = entity.title,
-                        dynasty = entity.dynasty,
-                        author = entity.author,
-                        content = entity.originContentList,
-                        translate = entity.translateList
-                    ),
-                    matchTags = entity.matchTags.split(",").filter { it.isNotBlank() },
-                    recommendedReason = entity.recommendedReason,
-                    cacheAt = entity.cacheAt
-                ),
-                token = "fake-token",
-                ipAddress = "127.0.0.1"
+            sentence.copy(
+                dynasty = sentence.dynasty.removeSuffix("代"),
+                isFavorite = false
             )
         )
     }
 
-    override fun getAllSentences(): Flow<List<SentenceEntity>> = sentences
+    override fun getAllSentences(): Flow<List<Sentence>> = sentences
 
-    override suspend fun getSentenceById(id: String): SentenceEntity? =
+    override suspend fun getSentenceById(id: String): Sentence? =
         sentences.value.find { it.id == id }
 
-    override fun getSentenceByIdFlow(id: String): Flow<SentenceEntity?> =
+    override fun getSentenceByIdFlow(id: String): Flow<Sentence?> =
         sentences.map { list -> list.find { it.id == id } }
 
     override suspend fun getSentenceCount(): Int = sentences.value.size
@@ -76,10 +60,10 @@ class FakeSentenceRepository(
         sentences.value = emptyList()
     }
 
-    override suspend fun getRandomSentenceFromHistory(): SentenceEntity? =
+    override suspend fun getRandomSentenceFromHistory(): Sentence? =
         sentences.value.randomOrNull()
 
-    override suspend fun getRandomSentenceFromHistoryExcluding(excludeId: String): SentenceEntity? =
+    override suspend fun getRandomSentenceFromHistoryExcluding(excludeId: String): Sentence? =
         sentences.value.filterNot { it.id == excludeId }.randomOrNull()
             ?: sentences.value.randomOrNull()
 
@@ -98,7 +82,7 @@ fun fakeSentence(
     dynasty: String = "清代",
     author: String = "纳兰性德",
     isFavorite: Boolean = false
-) = SentenceEntity(
+) = Sentence(
     id = id,
     content = content,
     originContentList = listOf(
@@ -113,5 +97,6 @@ fun fakeSentence(
     matchTags = "凌晨,晚上,寒冷",
     recommendedReason = "",
     cacheAt = "2026-12-03T00:31:12.158",
+    createdAt = System.currentTimeMillis(),
     isFavorite = isFavorite
 )

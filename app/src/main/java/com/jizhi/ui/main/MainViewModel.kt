@@ -5,11 +5,12 @@ import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jizhi.core.data.db.SentenceEntity
+import com.jizhi.R
 import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.prefs.WidgetPreferences
-import com.jizhi.core.data.remote.toEntity
+import com.jizhi.core.data.prefs.toDomain
 import com.jizhi.core.data.repo.SentenceRepository
+import com.jizhi.core.model.Sentence
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -94,22 +95,22 @@ class MainViewModel @Inject constructor(
                             }
                             startSentenceListener(sentence.id)
                         } else {
-                            val entity = widgetData.toSentenceEntity()
+                            val fallback = widgetData.toDomain()
                             _state.update {
                                 it.copy(
                                     isLoading = false,
-                                    sentence = entity,
+                                    sentence = fallback,
                                     isFavorite = widgetData.isFavorite,
                                     error = null
                                 )
                             }
                         }
                     } else {
-                        val entity = widgetData.toSentenceEntity()
+                        val fallback = widgetData.toDomain()
                         _state.update {
                             it.copy(
                                 isLoading = false,
-                                sentence = entity,
+                                sentence = fallback,
                                 isFavorite = widgetData.isFavorite,
                                 error = null
                             )
@@ -140,10 +141,10 @@ class MainViewModel @Inject constructor(
                     }
                     startSentenceListener(sentence.id)
                 } else {
-                    _state.update { it.copy(isLoading = false, error = "暂无历史记录") }
+                    _state.update { it.copy(isLoading = false, error = context.getString(R.string.error_no_data)) }
                 }
             } catch (e: Exception) {
-                _state.update { it.copy(isLoading = false, error = e.message ?: "加载失败") }
+                _state.update { it.copy(isLoading = false, error = context.getString(R.string.error_load_failed)) }
             }
         }
     }
@@ -153,40 +154,38 @@ class MainViewModel @Inject constructor(
             _state.update { it.copy(isLoading = true) }
 
             repository.getTodaySentence()
-                .onSuccess { response ->
-                    val sentenceId = response.data?.id
-                    // 映射统一走 core:data 的 toEntity()，避免与仓库各写一份
-                    val sentence = response.data?.toEntity()
-
-                    if (sentence != null && sentenceId != null) {
-                        _state.update {
-                            it.copy(
-                                isLoading = false,
-                                sentence = sentence,
-                                isFavorite = sentence.isFavorite,
-                                error = null
-                            )
-                        }
-                        currentSentenceId = sentenceId
-                        startSentenceListener(sentenceId)
-                        updateWidget()
-                        saveToWidget(sentence)
-                    } else {
-                        _state.update { it.copy(isLoading = false, error = "获取数据失败") }
+                .onSuccess { sentence ->
+                    // 仓库已经完成「网络 DTO → 领域模型」的映射，
+                    // 这里不再重复映射一次。
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            sentence = sentence,
+                            isFavorite = sentence.isFavorite,
+                            error = null
+                        )
                     }
+                    currentSentenceId = sentence.id
+                    startSentenceListener(sentence.id)
+                    updateWidget()
+                    saveToWidget(sentence)
                 }
                 .onFailure { e ->
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            error = e.message ?: "网络请求失败"
+                            // 服务端返回的错误原因优先显示 —— core:data 已不再产出中文文案，
+                            // 这里透传 e.message 不会破坏本地化；
+                            // 拿不到原因时回落到本地化文案
+                            error = e.message?.takeIf { msg -> msg.isNotBlank() }
+                                ?: context.getString(R.string.error_network_request_failed)
                         )
                     }
                 }
         }
     }
 
-    private fun saveToWidget(sentence: SentenceEntity) {
+    private fun saveToWidget(sentence: Sentence) {
         viewModelScope.launch {
             widgetCache.saveTodaySentence(
                 id = sentence.id,
@@ -250,7 +249,7 @@ class MainViewModel @Inject constructor(
                 _state.update { it.copy(isFavorite = newFavoriteState) }
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Failed to toggle favorite", e)
-                _sideEffect.emit(MainSideEffect.ShowToast("收藏操作失败"))
+                _sideEffect.emit(MainSideEffect.ShowToast(context.getString(R.string.error_favorite_failed)))
             }
         }
     }
@@ -321,21 +320,4 @@ class MainViewModel @Inject constructor(
         super.onCleared()
         collectJob?.cancel()
     }
-}
-
-private fun com.jizhi.core.data.prefs.WidgetSentenceData.toSentenceEntity(): SentenceEntity {
-    return SentenceEntity(
-        id = this.id.ifEmpty { "widget_${this.content.hashCode()}" },
-        content = this.content,
-        originContentList = this.originContentList,
-        translateList = this.translateList,
-        popularity = 0,
-        title = this.title,
-        dynasty = this.dynasty,
-        author = this.author,
-        matchTags = "",
-        recommendedReason = "",
-        cacheAt = "",
-        isFavorite = this.isFavorite,
-    )
 }

@@ -39,6 +39,13 @@ android {
         abortOnError = true
         warningsAsErrors = false
     }
+
+    // Robolectric 需要合并后的资源与清单才能跑 Room 迁移测试
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 // 本模块没有 androidTest 源文件。AGP 仍会生成一个测试 APK，
@@ -87,4 +94,7 @@ dependencies {
     testImplementation(libs.androidx.room.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    // Room 迁移测试（JVM + Robolectric）
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }

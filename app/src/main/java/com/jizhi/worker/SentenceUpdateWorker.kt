@@ -14,17 +14,20 @@ import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import com.jizhi.Constants
-import com.jizhi.core.data.db.JiZhiDatabase
-import com.jizhi.core.data.db.SentenceEntity
+import com.jizhi.core.data.db.SentenceDao
+import com.jizhi.core.data.db.toDomain
+import com.jizhi.core.data.db.toEntity
+import com.jizhi.core.data.di.IoDispatcher
 import com.jizhi.core.data.remote.JinrishiciApiService
 import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.remote.SentenceData
-import com.jizhi.core.data.remote.toEntity
+import com.jizhi.core.data.remote.toDomain
+import com.jizhi.core.model.Sentence
 import com.jizhi.core.model.UpdateIntervalOptions
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import com.jizhi.core.data.prefs.WidgetPreferences
@@ -36,7 +39,10 @@ class SentenceUpdateWorker @AssistedInject constructor(
     @Assisted workerParams: WorkerParameters,
     private val apiService: JinrishiciApiService,
     private val widgetCache: WidgetCache,
-    private val widgetPreferences: WidgetPreferences
+    private val widgetPreferences: WidgetPreferences,
+    private val sentenceDao: SentenceDao,
+    private val historyCleaner: HistoryCleaner,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : CoroutineWorker(context.applicationContext, workerParams) {
 
     companion object {
@@ -79,7 +85,7 @@ class SentenceUpdateWorker @AssistedInject constructor(
         }
     }
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    override suspend fun doWork(): Result = withContext(ioDispatcher) {
         if (isNetworkAvailable()) {
             fetchAndUpdateFromNetwork()
         } else {
@@ -135,15 +141,15 @@ class SentenceUpdateWorker @AssistedInject constructor(
             content = data.content,
             originContentList = origin?.content ?: emptyList(),
             translateList = origin?.translate ?: emptyList(),
-            title = origin?.title ?: "诗词",
+            // 缺失即为空串 —— 显示什么由 app 层按当前语言补齐
+            title = origin?.title ?: "",
             dynasty = cleanDynasty,
-            author = origin?.author ?: "未知"
+            author = origin?.author ?: ""
         )
     }
 
     private suspend fun saveToRoomHistory(data: SentenceData) {
-        val database = JiZhiDatabase.getInstance(context)
-        val dao = database.sentenceDao()
+        val dao = sentenceDao
 
         // 定时任务会反复拉到同一句。若直接 REPLACE，用户的收藏标记会被抹掉，
         // createdAt 也会被刷新到最新，从而挤掉历史保留窗口里的旧记录。
@@ -151,16 +157,16 @@ class SentenceUpdateWorker @AssistedInject constructor(
 
         // 复用统一映射 —— 否则 Worker 写入的朝代带「代」字（【宋代】）
         // 而 App 内拉取的是【宋】，同一首诗在历史列表里会显示两种写法
-        val entity = data.toEntity().copy(
+        val sentence = data.toDomain().copy(
             createdAt = existing?.createdAt ?: System.currentTimeMillis(),
             isFavorite = existing?.isFavorite ?: false
         )
 
-        dao.insert(entity)
+        dao.insert(sentence.toEntity())
 
         // 按用户设置裁剪历史记录，避免无限增长
         val keepCount = widgetPreferences.getHistoryKeepCount()
-        HistoryCleaner.clean(context, keepCount)
+        historyCleaner.clean(keepCount)
     }
 
     private suspend fun handleOfflineCase(): Result {
@@ -187,11 +193,8 @@ class SentenceUpdateWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun getRandomSentenceFromRoom(): SentenceEntity? {
-        val database = JiZhiDatabase.getInstance(context)
-        val dao = database.sentenceDao()
-        return dao.getRandomSentence()
-    }
+    private suspend fun getRandomSentenceFromRoom(): Sentence? =
+        sentenceDao.getRandomSentence()?.toDomain()
 
     private suspend fun sendWidgetUpdateBroadcast(context: Context) {
         val manager = GlanceAppWidgetManager(context)

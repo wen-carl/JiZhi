@@ -37,6 +37,7 @@ class DetailScreenTest {
     fun 展示标题作者与全文() {
         val repository = FakeSentenceRepository(listOf(fakeSentence()))
         val viewModel = DetailViewModel(
+            context = context,
             repository = repository,
             widgetCache = WidgetCache(context),
             widgetPreferences = WidgetPreferences(context)
@@ -52,14 +53,27 @@ class DetailScreenTest {
         }
         composeTestRule.waitUntil(10_000) { viewModel.state.value.sentence != null }
 
-        composeTestRule.onNodeWithText("《好事近·帘外五更风》").assertIsDisplayed()
-        composeTestRule.onNodeWithText("【清代】纳兰性德").assertIsDisplayed()
+        // 断言从资源派生：界面文案随设备语言变化（en-US 设备读 values-en），
+        // 写死中文断言会让测试与设备语言耦合。
+        val expectedTitle = context.getString(
+            R.string.format_title_poem,
+            "好事近·帘外五更风"
+        )
+        val expectedAuthor = context.getString(
+            R.string.format_dynasty_author,
+            "清代",
+            "纳兰性德"
+        )
+
+        composeTestRule.onNodeWithText(expectedTitle).assertIsDisplayed()
+        composeTestRule.onNodeWithText(expectedAuthor).assertIsDisplayed()
     }
 
     @Test
     fun 今日短句以主题色突出显示() {
         val repository = FakeSentenceRepository(listOf(fakeSentence()))
         val viewModel = DetailViewModel(
+            context = context,
             repository = repository,
             widgetCache = WidgetCache(context),
             widgetPreferences = WidgetPreferences(context)
@@ -88,6 +102,7 @@ class DetailScreenTest {
     fun 点击收藏按钮可切换收藏状态() {
         val repository = FakeSentenceRepository(listOf(fakeSentence()))
         val viewModel = DetailViewModel(
+            context = context,
             repository = repository,
             widgetCache = WidgetCache(context),
             widgetPreferences = WidgetPreferences(context)

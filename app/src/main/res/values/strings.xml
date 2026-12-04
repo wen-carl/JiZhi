@@ -16,6 +16,13 @@
     <string name="default_title">诗词</string>
     <string name="default_author">【未知】未知</string>
     <string name="default_dynasty_author">【未知】未知</string>
+    <!-- 默认句子的朝代与作者（小组件无数据时展示） -->
+    <string name="default_sentence_title">励志</string>
+    <string name="default_sentence_dynasty">现代</string>
+    <string name="default_sentence_author">匿名</string>
+    <!-- 朝代 / 作者缺省时的占位（单独一项，配合 format_dynasty_author 使用） -->
+    <string name="unknown_dynasty">未知</string>
+    <string name="unknown_author">未知</string>
 
     <!-- 主页面 -->
     <string name="app_bar_title">今日诗词</string>
@@ -107,25 +114,29 @@
     <string name="error_network">网络错误，请检查网络连接</string>
     <string name="error_unknown">发生未知错误</string>
     <string name="error_load_failed">加载失败</string>
-    <string name="error_invalid_id">无效的诗词 ID</string>
-    <string name="error_not_found">未找到诗词</string>
-    <string name="error_operation_failed">操作失败</string>
-    <string name="error_load_history_failed">加载历史失败：%1$s</string>
+    <string name="error_invalid_id">无效的诗句 ID</string>
+    <string name="error_not_found">未找到该诗句</string>
+    <string name="error_operation_failed">操作失败：%1$s</string>
+    <string name="error_favorite_failed">收藏操作失败</string>
+    <string name="error_load_history_failed">加载历史记录失败：%1$s</string>
     <string name="error_delete_failed">删除失败：%1$s</string>
     <string name="error_clear_failed">清空失败：%1$s</string>
     <string name="error_widget_no_data">小组件暂无数据</string>
-    <string name="error_no_data">暂无数据</string>
+    <string name="error_widget_update_failed">小组件更新失败</string>
+    <string name="error_no_data">暂无历史记录</string>
     <string name="error_fetch_failed">获取数据失败</string>
     <string name="error_network_request_failed">网络请求失败</string>
     <string name="error_api_failed">API 请求失败</string>
 
     <!-- 小组件 -->
     <string name="widget_description">在桌面显示励志句子的小组件</string>
+    <string name="widget_label">句子小组件</string>
     <string name="widget_empty_message">今天也要加油哦！</string>
 
     <!-- 格式字符串 -->
     <string name="format_dynasty_author">【%1$s】%2$s</string>
     <string name="format_title">「%1$s」</string>
+    <string name="format_title_poem">《%1$s》</string>
 
     <!-- 更新频率选项 -->
     <string name="interval_15_min">15 分钟</string>

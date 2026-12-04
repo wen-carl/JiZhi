@@ -2,17 +2,28 @@ package com.jizhi.core.data.repo
 
 import android.content.Context
 import com.jizhi.core.data.db.SentenceDao
-import com.jizhi.core.data.db.SentenceEntity
+import com.jizhi.core.data.db.toDomain
+import com.jizhi.core.data.db.toEntity
 import com.jizhi.core.data.prefs.DataStoreManager
 import com.jizhi.core.data.remote.JinrishiciApiService
-import com.jizhi.core.data.remote.SentenceResponse
-import com.jizhi.core.data.remote.toEntity
+import com.jizhi.core.data.remote.toDomain
+import com.jizhi.core.data.di.IoDispatcher
+import com.jizhi.core.model.Sentence
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/**
+ * 拉取今日诗句失败
+ *
+ * 只携带服务端的原始错误信息，不含任何本地化文案 ——
+ * 面向用户的错误提示由 app 层按当前语言给出。
+ */
+class SentenceRequestException(val errMessage: String?) : Exception(errMessage)
 
 /**
  * 诗句数据仓库实现
@@ -23,10 +34,11 @@ import javax.inject.Singleton
 class DefaultSentenceRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val sentenceDao: SentenceDao,
-    private val apiService: JinrishiciApiService
+    private val apiService: JinrishiciApiService,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : SentenceRepository {
 
-    override suspend fun getTodaySentence(): Result<SentenceResponse> = withContext(Dispatchers.IO) {
+    override suspend fun getTodaySentence(): Result<Sentence> = withContext(ioDispatcher) {
         try {
             val token = getOrCreateToken()
             val response = apiService.getSentence(token)
@@ -37,17 +49,22 @@ class DefaultSentenceRepository @Inject constructor(
                 // 必须先取出旧行，把收藏标记与原 createdAt 带过来，
                 // 否则每次拉取今日句都会抹掉用户的收藏。
                 val data = response.data!!
+                val sentence = data.toDomain()
                 val existing = sentenceDao.getSentenceById(data.id)
-                val entity = data.toEntity().copy(
-                    createdAt = existing?.createdAt ?: System.currentTimeMillis(),
-                    isFavorite = existing?.isFavorite ?: false
+                val createdAt = existing?.createdAt ?: System.currentTimeMillis()
+                val isFavorite = existing?.isFavorite ?: false
+                sentenceDao.insert(
+                    sentence.copy(createdAt = createdAt, isFavorite = isFavorite).toEntity()
                 )
-                sentenceDao.insert(entity)
 
-                Result.success(response)
+                // 返回本次从网络取回的句子。
+                // 库里的收藏等本地状态不在返回值里 —— 它们由
+                // getSentenceByIdFlow 的订阅流回填到 UI，
+                // 与此前主屏自行把 DTO 映射成实体时的效果一致。
+                Result.success(sentence.copy(createdAt = createdAt))
             } else {
                 // 如果API返回错误，返回错误信息
-                Result.failure(Exception(response.errMessage ?: "获取诗句失败"))
+                Result.failure(SentenceRequestException(response.errMessage))
             }
         } catch (e: Exception) {
             // 网络请求失败，返回错误
@@ -59,7 +76,7 @@ class DefaultSentenceRepository @Inject constructor(
      * 获取用户Token
      * 如果没有则请求新的Token
      */
-    private suspend fun getOrCreateToken(): String = withContext(Dispatchers.IO) {
+    private suspend fun getOrCreateToken(): String = withContext(ioDispatcher) {
         var token = DataStoreManager.getToken(context)
 
         token.ifEmpty {
@@ -78,40 +95,41 @@ class DefaultSentenceRepository @Inject constructor(
         }
     }
 
-    override fun getAllSentences(): Flow<List<SentenceEntity>> =
-        sentenceDao.getAllSentences()
+    override fun getAllSentences(): Flow<List<Sentence>> =
+        sentenceDao.getAllSentences().map { list -> list.map { it.toDomain() } }
 
-    override suspend fun getSentenceById(id: String): SentenceEntity? = withContext(Dispatchers.IO) {
-        sentenceDao.getSentenceById(id)
+    override suspend fun getSentenceById(id: String): Sentence? = withContext(ioDispatcher) {
+        sentenceDao.getSentenceById(id)?.toDomain()
     }
 
-    override fun getSentenceByIdFlow(id: String): Flow<SentenceEntity?> =
-        sentenceDao.getSentenceByIdFlow(id)
+    override fun getSentenceByIdFlow(id: String): Flow<Sentence?> =
+        sentenceDao.getSentenceByIdFlow(id).map { it?.toDomain() }
 
-    override suspend fun getSentenceCount(): Int = withContext(Dispatchers.IO) {
+    override suspend fun getSentenceCount(): Int = withContext(ioDispatcher) {
         sentenceDao.getCount()
     }
 
-    override suspend fun deleteSentence(id: String) = withContext(Dispatchers.IO) {
+    override suspend fun deleteSentence(id: String) = withContext(ioDispatcher) {
         sentenceDao.deleteById(id)
     }
 
-    override suspend fun clearAllHistory() = withContext(Dispatchers.IO) {
+    override suspend fun clearAllHistory() = withContext(ioDispatcher) {
         sentenceDao.deleteAll()
     }
 
-    override suspend fun getRandomSentenceFromHistory(): SentenceEntity? =
-        withContext(Dispatchers.IO) {
-            sentenceDao.getRandomSentence()
+    override suspend fun getRandomSentenceFromHistory(): Sentence? =
+        withContext(ioDispatcher) {
+            sentenceDao.getRandomSentence()?.toDomain()
         }
 
-    override suspend fun getRandomSentenceFromHistoryExcluding(excludeId: String): SentenceEntity? =
-        withContext(Dispatchers.IO) {
-            sentenceDao.getRandomSentenceExcluding(excludeId) ?: sentenceDao.getRandomSentence()
+    override suspend fun getRandomSentenceFromHistoryExcluding(excludeId: String): Sentence? =
+        withContext(ioDispatcher) {
+            (sentenceDao.getRandomSentenceExcluding(excludeId) ?: sentenceDao.getRandomSentence())
+                ?.toDomain()
         }
 
     override suspend fun updateFavorite(id: String, isFavorite: Boolean) =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             sentenceDao.updateFavorite(id, isFavorite)
         }
 

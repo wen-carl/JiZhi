@@ -1,6 +1,6 @@
 package com.jizhi.core.data.remote
 
-import com.jizhi.core.data.db.SentenceEntity
+import com.jizhi.core.model.Sentence
 import kotlinx.serialization.Serializable
 
 /**
@@ -54,20 +54,20 @@ data class TokenResponse(
 )
 
 /**
- * 转换为数据库实体
+ * 转换为领域模型
  *
  * 收敛在此处，避免主屏与仓库各写一份 —— 此前两边不一致，
  * 主屏漏了朝代的「代」字后缀（【宋代】vs【宋】）。
  */
-fun SentenceData.toEntity(): SentenceEntity = SentenceEntity(
+fun SentenceData.toDomain(): Sentence = Sentence(
     id = id,
     content = content,
     originContentList = origin?.content ?: emptyList(),
     translateList = origin?.translate ?: emptyList(),
     popularity = popularity,
-    title = origin?.title ?: "未知",
-    dynasty = (origin?.dynasty ?: "未知").removeSuffix("代"),
-    author = origin?.author ?: "未知",
+    title = origin?.title ?: "",
+    dynasty = (origin?.dynasty ?: "").removeSuffix("代"),
+    author = origin?.author ?: "",
     matchTags = matchTags?.joinToString(",") ?: "",
     recommendedReason = recommendedReason,
     cacheAt = cacheAt

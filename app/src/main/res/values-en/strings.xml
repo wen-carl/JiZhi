@@ -101,20 +101,23 @@
     <string name="error_network">Network error. Please check your connection.</string>
     <string name="error_unknown">An unknown error occurred</string>
     <string name="error_load_failed">Failed to load</string>
-    <string name="error_invalid_id">Invalid poetry ID</string>
-    <string name="error_not_found">Poetry not found</string>
-    <string name="error_operation_failed">Operation failed</string>
+    <string name="error_invalid_id">Invalid poem ID</string>
+    <string name="error_not_found">Poem not found</string>
+    <string name="error_operation_failed">Operation failed: %1$s</string>
+    <string name="error_favorite_failed">Failed to update favorite</string>
     <string name="error_load_history_failed">Failed to load history: %1$s</string>
     <string name="error_delete_failed">Failed to delete: %1$s</string>
     <string name="error_clear_failed">Failed to clear: %1$s</string>
     <string name="error_widget_no_data">Widget has no data</string>
-    <string name="error_no_data">No data available</string>
+    <string name="error_widget_update_failed">Failed to update widget</string>
+    <string name="error_no_data">No history yet</string>
     <string name="error_fetch_failed">Failed to fetch data</string>
     <string name="error_network_request_failed">Network request failed</string>
     <string name="error_api_failed">API request failed</string>
 
     <!-- ==================== Widget ==================== -->
     <string name="widget_description">Display inspiring sentences on your home screen</string>
+    <string name="widget_label">Sentence Widget</string>
     <string name="widget_empty_message">Keep going today! You can do it!</string>
 
     <!-- ==================== Default Values ==================== -->
@@ -122,10 +125,18 @@
     <string name="default_title">Poetry</string>
     <string name="default_author">[Unknown]</string>
     <string name="default_dynasty_author">[Unknown]</string>
+    <!-- Dynasty / author of the default sentence (shown when the widget has no data) -->
+    <string name="default_sentence_title">Motivational</string>
+    <string name="default_sentence_dynasty">Modern</string>
+    <string name="default_sentence_author">Anonymous</string>
+    <!-- Placeholder for a missing dynasty / author (used together with format_dynasty_author) -->
+    <string name="unknown_dynasty">Unknown</string>
+    <string name="unknown_author">Unknown</string>
 
     <!-- ==================== Format Strings ==================== -->
     <string name="format_dynasty_author">[%1$s] %2$s</string>
     <string name="format_title">\"%1$s\"</string>
+    <string name="format_title_poem">\"%1$s\"</string>
 
     <!-- ==================== Update Interval Options ==================== -->
     <string name="interval_15_min">15 minutes</string>

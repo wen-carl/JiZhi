@@ -5,10 +5,11 @@ import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jizhi.R
 import com.jizhi.core.data.prefs.WidgetPreferences
-import com.jizhi.core.data.db.SentenceEntity
 import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.repo.SentenceRepository
+import com.jizhi.core.model.Sentence
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -79,7 +80,7 @@ class HistoryViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         isLoading = false,
-                        error = "加载历史记录失败：${e.message}"
+                        error = context.getString(R.string.error_load_history_failed, e.message.orEmpty())
                     )
                 }
             }
@@ -104,7 +105,7 @@ class HistoryViewModel @Inject constructor(
                 loadCount()
                 _state.update { it.copy(showDeleteDialog = null) }
             } catch (e: Exception) {
-                _state.update { it.copy(error = "删除失败：${e.message}") }
+                _state.update { it.copy(error = context.getString(R.string.error_delete_failed, e.message.orEmpty())) }
             }
         }
     }
@@ -121,23 +122,23 @@ class HistoryViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
-                _state.update { it.copy(error = "清空失败：${e.message}") }
+                _state.update { it.copy(error = context.getString(R.string.error_clear_failed, e.message.orEmpty())) }
             }
         }
     }
 
-    private fun toggleFavorite(sentence: SentenceEntity) {
+    private fun toggleFavorite(sentence: Sentence) {
         viewModelScope.launch {
             try {
                 repository.updateFavorite(sentence.id, !sentence.isFavorite)
                 loadHistory()
             } catch (e: Exception) {
-                _state.update { it.copy(error = "操作失败：${e.message}") }
+                _state.update { it.copy(error = context.getString(R.string.error_operation_failed, e.message.orEmpty())) }
             }
         }
     }
 
-    private fun updateWidget(sentence: SentenceEntity) {
+    private fun updateWidget(sentence: Sentence) {
         viewModelScope.launch {
             try {
                 widgetCache.saveTodaySentence(
@@ -156,7 +157,7 @@ class HistoryViewModel @Inject constructor(
                     SentenceGlanceWidget().update(context, glanceId)
                 }
             } catch (e: Exception) {
-                _sideEffect.emit(HistorySideEffect.ShowToast("小组件更新失败"))
+                _sideEffect.emit(HistorySideEffect.ShowToast(context.getString(R.string.error_widget_update_failed)))
             }
         }
     }

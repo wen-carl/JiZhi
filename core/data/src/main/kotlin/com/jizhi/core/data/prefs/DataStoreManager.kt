@@ -96,9 +96,9 @@ object DataStoreManager {
         return WidgetSentenceData(
             id = preferences[KEY_WIDGET_ID] ?: "",
             content = content,
-            title = preferences[KEY_WIDGET_TITLE] ?: "诗词",
-            dynasty = preferences[KEY_WIDGET_DYNASTY] ?: "未知",
-            author = preferences[KEY_WIDGET_AUTHOR] ?: "未知",
+            title = preferences[KEY_WIDGET_TITLE] ?: "",
+            dynasty = preferences[KEY_WIDGET_DYNASTY] ?: "",
+            author = preferences[KEY_WIDGET_AUTHOR] ?: "",
             originContentList = if (originContent.isNotEmpty()) originContent.split("\n") else emptyList(),
             translateList = if (translateContent.isNotEmpty()) translateContent.split("\n") else emptyList(),
             isFavorite = preferences[KEY_WIDGET_IS_FAVORITE] ?: false

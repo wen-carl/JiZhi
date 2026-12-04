@@ -65,18 +65,21 @@ object WidgetColors {
  *
  * 注意：WorkManager 周期任务下限为 15 分钟，0.25f 与 0.5f 均合法，
  * 换算时须按分钟而非直接取整小时。
+ *
+ * 这里只保留数值 —— 显示名属于本地化文案，由 app 层映射
+ * （见 app/ui/theme/ThemeLabels.kt 的 updateIntervalLabel）。
  */
 object UpdateIntervalOptions {
     val options = listOf(
-        0.25f to "15分钟",
-        0.5f to "30分钟",
-        1f to "1小时",
-        2f to "2小时",
-        3f to "3小时",
-        6f to "6小时",
-        8f to "8小时",
-        24f to "1天",
-        -1f to "永不自动更新"
+        0.25f,
+        0.5f,
+        1f,
+        2f,
+        3f,
+        6f,
+        8f,
+        24f,
+        NEVER
     )
 
     /** 「永不自动更新」的取值 */
@@ -97,36 +100,30 @@ object UpdateIntervalOptions {
 
 /**
  * 小组件句子数据类（带标题、作者信息）
+ *
+ * 标题 / 朝代 / 作者的缺省值为空串 —— 缺失即为空，
+ * 具体显示什么由 app 层按当前语言补齐（core:model 不持有本地化文案）。
  */
 data class WidgetSentence(
     val content: String,
-    val title: String = "诗词",
-    val dynasty: String = "未知",
-    val author: String = "未知"
+    val title: String = "",
+    val dynasty: String = "",
+    val author: String = ""
 )
-
-/**
- * 默认句子列表（带完整信息）
- */
-fun getDefaultSentencesWithInfo(): List<WidgetSentence> = listOf(
-    WidgetSentence("今天也要加油哦！", "励志", "现代", "匿名")
-)
-
-/**
- * 默认句子列表
- */
-fun getDefaultSentences(): List<String> = listOf("今天也要加油哦！")
 
 /**
  * 历史记录保留条数选项
+ *
+ * 只保留数值 —— 显示名属于本地化文案，由 app 层映射
+ * （见 app/ui/theme/ThemeLabels.kt 的 keepCountLabel）。
  */
 object HistoryKeepCountOptions {
     val options = listOf(
-        100 to "保留最近 100 条",
-        200 to "保留最近 200 条",
-        500 to "保留最近 500 条",
-        1000 to "保留最近 1000 条",
-        0 to "永久保留"
+        100,
+        200,
+        500,
+        1000,
+        0
     )
 
     /** 默认保留条数 */

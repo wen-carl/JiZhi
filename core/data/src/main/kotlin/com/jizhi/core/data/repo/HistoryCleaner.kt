@@ -1,29 +1,38 @@
 package com.jizhi.core.data.repo
 
-import android.content.Context
-import com.jizhi.core.data.db.JiZhiDatabase
+import com.jizhi.core.data.db.SentenceDao
+import com.jizhi.core.data.di.IoDispatcher
 import com.jizhi.core.model.HistoryKeepCountOptions
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * 历史记录清理
  *
  * Room 表原本无上限增长（`deleteOldData` 定义了却从未被调用），
  * 这里按用户设置的保留条数裁剪。
+ *
+ * 原先是 `object` + 静态方法，里面自己 `JiZhiDatabase.getInstance(context)`
+ * 拿 DAO —— 既拿不到注入的调度器（测试无法控制时序），
+ * 又绕过了 DI 图。改成注入 DAO 与调度器的普通类。
  */
-object HistoryCleaner {
+@Singleton
+class HistoryCleaner @Inject constructor(
+    private val sentenceDao: SentenceDao,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher
+) {
 
     /**
      * 按保留条数裁剪历史记录
      *
      * @param keepCount 保留条数，<= 0 表示永久保留（不做清理）
      */
-    suspend fun clean(context: Context, keepCount: Int) = withContext(Dispatchers.IO) {
+    suspend fun clean(keepCount: Int) = withContext(ioDispatcher) {
         val effective = HistoryKeepCountOptions.effectiveCount(keepCount)
         if (effective == Int.MAX_VALUE) return@withContext
 
-        val database = JiZhiDatabase.getInstance(context)
-        database.sentenceDao().deleteOldData(effective)
+        sentenceDao.deleteOldData(effective)
     }
 }

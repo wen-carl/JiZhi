@@ -62,14 +62,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.R
 import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.ui.dynastyAuthorLabel
+import com.jizhi.ui.sentenceTitleLabel
 import com.jizhi.core.model.LineBreakMode
-import com.jizhi.ui.theme.LocalAppFontFamily
 import com.jizhi.core.model.LineFormatter
-import com.jizhi.core.data.db.SentenceEntity
+import com.jizhi.core.model.Sentence
 import kotlinx.coroutines.flow.collectLatest
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.FilledTonalIconButton
@@ -319,7 +318,7 @@ fun HistoryScreen(
 
 @Composable
 fun SentenceCard(
-    sentence: SentenceEntity,
+    sentence: Sentence,
     lineBreakMode: LineBreakMode,
     onClick: () -> Unit,
     onDeleteClick: () -> Unit,
@@ -371,7 +370,8 @@ fun SentenceCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.format_dynasty_author, sentence.dynasty, sentence.author) + stringResource(R.string.format_title, sentence.title),
+                    text = dynastyAuthorLabel(sentence.dynasty, sentence.author) +
+                        stringResource(R.string.format_title, sentenceTitleLabel(sentence.title)),
                     style = MaterialTheme.typography.labelMedium,
                     fontFamily = LocalAppFontFamily.current,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -485,7 +485,17 @@ fun SentenceCard(
     }
 }
 
+/**
+ * 时间戳格式化
+ *
+ * 日期与时间都交给系统按当前语言/地区格式化 ——
+ * 早期写死「MM月dd日 HH:mm」会让英文设备也显示「12月05日」。
+ */
+@Composable
 private fun formatTime(timestamp: Long): String {
-    val format = SimpleDateFormat("MM月dd日 HH:mm", Locale.getDefault())
-    return format.format(Date(timestamp))
+    val context = LocalContext.current
+    val date = Date(timestamp)
+    val dateFormat = android.text.format.DateFormat.getMediumDateFormat(context)
+    val timeFormat = android.text.format.DateFormat.getTimeFormat(context)
+    return "${dateFormat.format(date)} ${timeFormat.format(date)}"
 }

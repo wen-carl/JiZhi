@@ -28,14 +28,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,26 +41,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.ui.dynastyAuthorLabel
+import com.jizhi.ui.sentenceTitleLabel
 import com.jizhi.core.model.HighlightedSegment
 import com.jizhi.core.model.TextHighlighter
 import com.jizhi.core.model.LineBreakMode
-import com.jizhi.ui.theme.LocalAppFontFamily
 import com.jizhi.core.model.CiTitlesLoader
-import com.jizhi.ui.theme.LocalAppFontFamily
 import com.jizhi.core.model.PoemType
-import com.jizhi.ui.theme.LocalAppFontFamily
 import com.jizhi.core.model.PoemTypeDetector
-import com.jizhi.core.data.prefs.WidgetPreferences
-import com.jizhi.core.data.db.SentenceEntity
+import com.jizhi.core.model.Sentence
 import kotlinx.coroutines.flow.collectLatest
-import com.jizhi.core.model.Highlighter
 import com.jizhi.core.model.LineFormatter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.BorderStroke
@@ -173,7 +167,7 @@ fun DetailScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailContent(
-    sentence: SentenceEntity,
+    sentence: Sentence,
     lineBreakMode: LineBreakMode,
     modifier: Modifier = Modifier
 ) {
@@ -225,7 +219,7 @@ private fun DetailContent(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "《${sentence.title}》",
+                    text = stringResource(R.string.format_title_poem, sentenceTitleLabel(sentence.title)),
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -236,7 +230,7 @@ private fun DetailContent(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "【${sentence.dynasty}】${sentence.author}",
+                    text = dynastyAuthorLabel(sentence.dynasty, sentence.author),
                     fontSize = 16.sp,
                     fontFamily = LocalAppFontFamily.current,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -290,7 +284,7 @@ private fun DetailContent(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "翻译",
+                        text = stringResource(R.string.translate_label),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -328,7 +322,7 @@ private fun DetailContent(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "推荐理由",
+                        text = stringResource(R.string.recommendation_reason),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -359,7 +353,7 @@ private fun DetailContent(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "标签",
+                        text = stringResource(R.string.tags_label),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium
                     )

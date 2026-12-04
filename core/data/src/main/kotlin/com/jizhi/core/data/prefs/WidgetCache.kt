@@ -1,6 +1,6 @@
 package com.jizhi.core.data.prefs
 
-import com.jizhi.core.data.db.SentenceEntity
+import com.jizhi.core.model.Sentence
 
 /**
  * 小组件缓存的完整句子数据
@@ -8,9 +8,9 @@ import com.jizhi.core.data.db.SentenceEntity
 data class WidgetSentenceData(
     val id: String = "",
     val content: String,
-    val title: String = "诗词",
-    val dynasty: String = "未知",
-    val author: String = "未知",
+    val title: String = "",
+    val dynasty: String = "",
+    val author: String = "",
     val originContentList: List<String> = emptyList(),
     val translateList: List<String> = emptyList(),
     val isFavorite: Boolean = false
@@ -27,12 +27,12 @@ data class WidgetCacheData(
 )
 
 /**
- * 小组件缓存的句子转为数据库实体
+ * 小组件缓存的句子转为领域模型
  *
  * 详情页在 Room 里查不到句子时（例如从小组件点进来、而该句已被
  * 历史清理删除），用它兜底以免显示「未找到该诗句」。
  */
-fun WidgetSentenceData.toEntity(): SentenceEntity = SentenceEntity(
+fun WidgetSentenceData.toDomain(): Sentence = Sentence(
     id = id.ifEmpty { "widget_${content.hashCode()}" },
     content = content,
     originContentList = originContentList,

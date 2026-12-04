@@ -36,16 +36,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -53,11 +50,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.R
 import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.ui.dynastyAuthorLabel
+import com.jizhi.ui.sentenceTitleLabel
 import com.jizhi.core.model.LineBreakMode
 import com.jizhi.core.model.LineFormatter
-import com.jizhi.core.data.prefs.WidgetPreferences
-import com.jizhi.core.data.db.SentenceEntity
-import kotlinx.coroutines.async
+import com.jizhi.core.model.Sentence
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.graphics.Color
@@ -75,7 +72,6 @@ fun MainScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     // 小组件进入标记用「只增不减的计数」而非布尔量：
     // 布尔量复位会让本 LaunchedEffect 重启，导致加载两次、
@@ -217,7 +213,7 @@ private fun LoadingContent() {
 
 @Composable
 private fun MainContent(
-    sentence: SentenceEntity,
+    sentence: Sentence,
     lineBreakModeState: LineBreakMode,
     onRefresh: () -> Unit,
     onShuffle: () -> Unit,
@@ -283,7 +279,7 @@ private fun MainContent(
                 Spacer(modifier = Modifier.height(28.dp))
 
                 Text(
-                    text = sentence.title,
+                    text = sentenceTitleLabel(sentence.title),
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Medium,
                     fontFamily = LocalAppFontFamily.current,
@@ -294,7 +290,7 @@ private fun MainContent(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = stringResource(R.string.format_dynasty_author, sentence.dynasty, sentence.author),
+                    text = dynastyAuthorLabel(sentence.dynasty, sentence.author),
                     fontSize = 13.sp,
                     fontFamily = LocalAppFontFamily.current,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -10,6 +10,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Singleton
 
 /**
@@ -28,9 +29,10 @@ object RepositoryModule {
     fun provideSentenceRepository(
         @ApplicationContext context: Context,
         sentenceDao: SentenceDao,
-        apiService: JinrishiciApiService
+        apiService: JinrishiciApiService,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher
     ): SentenceRepository {
-        return DefaultSentenceRepository(context, sentenceDao, apiService)
+        return DefaultSentenceRepository(context, sentenceDao, apiService, ioDispatcher)
     }
 
 }

@@ -146,6 +146,17 @@ android {
         abortOnError = true
         warningsAsErrors = false
     }
+    // Robolectric 需要合并后的资源与清单，才能在 JVM 上跑 ViewModel 单元测试
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+    sourceSets {
+        // 单元测试与 instrumented 测试共享测试夹具（假数据源等）
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
+    }
 }
 
 dependencies {
@@ -211,6 +222,11 @@ dependencies {
 
     // 测试
     testImplementation(libs.junit)
+    // ViewModel 单元测试：Robolectric 提供 Android 运行时，
+    // coroutines-test 提供可控调度器（配合注入的 @IoDispatcher 使用）
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -229,10 +245,12 @@ afterEvaluate {
 }
 
 // ========== APK 输出文件名配置 ==========
-// 规则：JiZhi-$versionName($versionCode)-$buildType.apk
+// 规则：JiZhi-$versionName-$versionCode-$buildType.apk
+// 不用括号：括号在 GitHub Release 资产的下载 URL 中需要转义，
+// 部分下载器因此拿不到文件。
 android.applicationVariants.configureEach {
     outputs.configureEach {
         val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
-        output.outputFileName = "JiZhi-${versionName}(${versionCode})-${buildType.name}.apk"
+        output.outputFileName = "JiZhi-${versionName}-${versionCode}-${buildType.name}.apk"
     }
 }
