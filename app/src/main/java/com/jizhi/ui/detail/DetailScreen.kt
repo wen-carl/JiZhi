@@ -23,7 +23,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +66,8 @@ import com.jizhi.core.model.Highlighter
 import com.jizhi.core.model.LineFormatter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.res.stringResource
+import com.jizhi.R
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -98,12 +99,12 @@ fun DetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("诗词详情") },
+                title = { Text(stringResource(R.string.detail_title)) },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.processIntent(DetailIntent.NavigateBack) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.content_description_back)
                         )
                     }
                 },
@@ -117,7 +118,10 @@ fun DetailScreen(
                         IconButton(onClick = { viewModel.processIntent(DetailIntent.ToggleFavorite) }) {
                             Icon(
                                 imageVector = if (s.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                contentDescription = if (s.isFavorite) "取消喜欢" else "喜欢",
+                                contentDescription = stringResource(
+                                if (s.isFavorite) R.string.favorite_remove
+                                else R.string.content_description_favorite
+                            ),
                                 tint = heartColor
                             )
                         }
@@ -239,11 +243,8 @@ private fun DetailContent(
                     textAlign = TextAlign.Center
                 )
 
+                // 用留白而非分割线分隔标题与正文 —— 与主屏保持一致
                 Spacer(modifier = Modifier.height(24.dp))
-
-                HorizontalDivider()
-
-                Spacer(modifier = Modifier.height(16.dp))
 
                 when (poemType) {
                     PoemType.POEM -> {

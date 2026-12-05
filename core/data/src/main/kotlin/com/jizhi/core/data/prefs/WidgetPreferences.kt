@@ -94,7 +94,7 @@ class WidgetPreferences @Inject constructor(
     }
 
     suspend fun getSelectedFontOption(): FontOption =
-        getOptionById(getSelectedFontId()) ?: FontOption("serif", "衬线体", "serif")
+        getOptionById(getSelectedFontId()) ?: FontOption("serif", "serif")
 
     /**
      * 订阅当前选中的字体
@@ -110,13 +110,12 @@ class WidgetPreferences @Inject constructor(
                 val fileName = path.substringAfterLast("/").substringBeforeLast(".")
                 FontOption(
                     id = "custom_$index",
-                    name = fileName,
                     fontFamily = path,
                     isCustom = true,
                     fontPath = path
                 )
             }
-            all.find { it.id == fontId } ?: FontOption("serif", "衬线体", "serif")
+            all.find { it.id == fontId } ?: FontOption("serif", "serif")
         }
 
     suspend fun getCustomFontPaths(): List<String> = withContext(Dispatchers.IO) {
@@ -133,10 +132,8 @@ class WidgetPreferences @Inject constructor(
 
     suspend fun getAllOptions(): List<FontOption> = withContext(Dispatchers.IO) {
         val customFonts = DataStoreManager.getCustomFontPaths(context).mapIndexed { index, path ->
-            val fileName = path.substringAfterLast("/").substringBeforeLast(".")
             FontOption(
                 id = "custom_$index",
-                name = fileName,
                 fontFamily = path,
                 isCustom = true,
                 fontPath = path

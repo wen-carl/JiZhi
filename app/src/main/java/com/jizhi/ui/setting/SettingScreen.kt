@@ -66,7 +66,6 @@ import com.jizhi.core.model.PaletteId
 import com.jizhi.core.model.ColorParser
 import com.jizhi.core.model.BackgroundColorOption
 import com.jizhi.core.model.FontOption
-import com.jizhi.core.model.LineBreakModeOptions
 import com.jizhi.core.model.UpdateIntervalOptions
 import com.jizhi.core.model.WidgetColors
 import kotlinx.coroutines.delay
@@ -75,6 +74,12 @@ import kotlinx.coroutines.launch
 import com.jizhi.core.model.HistoryKeepCountOptions
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.graphics.Color
+import com.jizhi.ui.theme.label
+import com.jizhi.ui.theme.toFontLabel
+import com.jizhi.ui.theme.description
+import com.jizhi.core.model.LineBreakMode
+import com.jizhi.ui.theme.updateIntervalLabel
+import com.jizhi.ui.theme.keepCountLabel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,7 +138,7 @@ fun SettingScreen(
             item {
                 SettingItem(
                     title = stringResource(R.string.theme_mode),
-                    value = state.themeMode.displayName,
+                    value = state.themeMode.label(),
                     onClick = { viewModel.processIntent(SettingIntent.ShowThemeModeSheet) }
                 )
             }
@@ -141,7 +146,7 @@ fun SettingScreen(
             item {
                 SettingItem(
                     title = stringResource(R.string.theme_palette),
-                    value = state.themePalette.displayName,
+                    value = state.themePalette.label(),
                     onClick = { viewModel.processIntent(SettingIntent.ShowThemePaletteSheet) }
                 )
             }
@@ -168,7 +173,7 @@ fun SettingScreen(
             item {
                 SettingItem(
                     title = stringResource(R.string.widget_update_interval),
-                    value = getIntervalDisplayText(state.selectedInterval),
+                    value = updateIntervalLabel(state.selectedInterval),
                     onClick = { viewModel.processIntent(SettingIntent.ShowIntervalSheet) }
                 )
             }
@@ -180,7 +185,7 @@ fun SettingScreen(
             item {
                 SettingItem(
                     title = stringResource(R.string.history_keep_count),
-                    value = getKeepCountDisplayText(state.historyKeepCount),
+                    value = keepCountLabel(state.historyKeepCount),
                     onClick = { viewModel.processIntent(SettingIntent.ShowKeepCountSheet) }
                 )
             }
@@ -192,8 +197,7 @@ fun SettingScreen(
             item {
                 SettingItem(
                     title = stringResource(R.string.line_break_poem_display),
-                    value = LineBreakModeOptions.options.find { it.first == state.selectedLineBreakMode }?.second
-                        ?: "",
+                    value = LineBreakMode.fromValue(state.selectedLineBreakMode).label(),
                     onClick = { viewModel.processIntent(SettingIntent.ShowLineBreakSheet) }
                 )
             }
@@ -205,7 +209,7 @@ fun SettingScreen(
             item {
                 SettingItemWithFontPreview(
                     title = stringResource(R.string.app_font),
-                    value = state.selectedFontName,
+                    value = state.selectedFontId.toFontLabel(),
                     onClick = { viewModel.processIntent(SettingIntent.ShowFontSheet) }
                 )
             }
@@ -217,7 +221,7 @@ fun SettingScreen(
             item {
                 SettingItemWithPreview(
                     title = stringResource(R.string.widget_background_color),
-                    value = state.selectedColorName,
+                    value = BackgroundColorOption(state.backgroundColor).label(),
                     color = state.backgroundColor,
                     onClick = { viewModel.processIntent(SettingIntent.ShowColorSheet) }
                 )
@@ -230,7 +234,7 @@ fun SettingScreen(
             item {
                 SettingItemWithPreview(
                     title = stringResource(R.string.widget_text_color),
-                    value = state.selectedTextColorName,
+                    value = BackgroundColorOption(state.textColor).label(),
                     color = state.textColor,
                     onClick = { viewModel.processIntent(SettingIntent.ShowTextColorSheet) }
                 )
@@ -282,16 +286,10 @@ fun SettingScreen(
     if (state.showColorSheet) {
         ColorPickerBottomSheet(
             currentColor = state.backgroundColor,
-            currentColorName = state.selectedColorName,
             colorOptions = WidgetColors.BACKGROUND_COLORS,
             title = stringResource(R.string.select_background_color),
-            onColorSelected = { color, name ->
-                viewModel.processIntent(
-                    SettingIntent.UpdateBackgroundColor(
-                        color,
-                        name
-                    )
-                )
+            onColorSelected = { color ->
+                viewModel.processIntent(SettingIntent.UpdateBackgroundColor(color))
             },
             onCustomClick = { viewModel.processIntent(SettingIntent.ShowCustomColorDialog) },
             onDismiss = { viewModel.processIntent(SettingIntent.HideColorSheet) }
@@ -303,7 +301,7 @@ fun SettingScreen(
             title = stringResource(R.string.custom_color),
             initialColor = state.backgroundColor,
             onConfirm = { color ->
-                viewModel.processIntent(SettingIntent.UpdateBackgroundColor(color, "自定义"))
+                viewModel.processIntent(SettingIntent.UpdateBackgroundColor(color))
             },
             onDismiss = { viewModel.processIntent(SettingIntent.HideCustomColorDialog) }
         )
@@ -314,7 +312,7 @@ fun SettingScreen(
             title = stringResource(R.string.custom_color),
             initialColor = state.textColor,
             onConfirm = { color ->
-                viewModel.processIntent(SettingIntent.UpdateTextColor(color, "自定义"))
+                viewModel.processIntent(SettingIntent.UpdateTextColor(color))
             },
             onDismiss = { viewModel.processIntent(SettingIntent.HideCustomTextColorDialog) }
         )
@@ -323,16 +321,10 @@ fun SettingScreen(
     if (state.showTextColorSheet) {
         ColorPickerBottomSheet(
             currentColor = state.textColor,
-            currentColorName = state.selectedTextColorName,
             colorOptions = WidgetColors.TEXT_COLORS,
             title = stringResource(R.string.select_color),
-            onColorSelected = { color, name ->
-                viewModel.processIntent(
-                    SettingIntent.UpdateTextColor(
-                        color,
-                        name
-                    )
-                )
+            onColorSelected = { color ->
+                viewModel.processIntent(SettingIntent.UpdateTextColor(color))
             },
             onCustomClick = { viewModel.processIntent(SettingIntent.ShowCustomTextColorDialog) },
             onDismiss = { viewModel.processIntent(SettingIntent.HideTextColorSheet) }
@@ -342,15 +334,9 @@ fun SettingScreen(
     if (state.showFontSheet) {
         FontPickerBottomSheet(
             currentFontId = state.selectedFontId,
-            currentFontName = state.selectedFontName,
             fontOptions = state.fontOptions,
-            onFontSelected = { fontId, fontName ->
-                viewModel.processIntent(
-                    SettingIntent.UpdateFont(
-                        fontId,
-                        fontName
-                    )
-                )
+            onFontSelected = { fontId ->
+                viewModel.processIntent(SettingIntent.UpdateFont(fontId))
             },
             onAddFontClick = { viewModel.processIntent(SettingIntent.ShowAddFontDialog) },
             onDismiss = { viewModel.processIntent(SettingIntent.HideFontSheet) }
@@ -398,7 +384,7 @@ private fun ThemeModeBottomSheet(
 
             ThemeMode.entries.forEach { mode ->
                 ListItem(
-                    headlineContent = { Text(mode.displayName) },
+                    headlineContent = { Text(mode.label()) },
                     trailingContent = {
                         if (selected == mode) {
                             Icon(
@@ -441,7 +427,7 @@ private fun ThemePaletteBottomSheet(
             PaletteId.entries.forEach { palette ->
                 val enabled = !palette.requiresAndroid12 || supportsDynamic
                 ListItem(
-                    headlineContent = { Text(palette.displayName) },
+                    headlineContent = { Text(palette.label()) },
                     supportingContent = if (palette.requiresAndroid12 && !supportsDynamic) {
                         { Text(stringResource(R.string.theme_requires_android12)) }
                     } else {
@@ -643,19 +629,19 @@ private fun LineBreakBottomSheet(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
             )
 
-            LineBreakModeOptions.options.forEachIndexed { index, (value, displayName) ->
+            LineBreakMode.entries.forEachIndexed { index, mode ->
                 Column {
                     ListItem(
-                        headlineContent = { Text(displayName) },
+                        headlineContent = { Text(mode.label()) },
                         supportingContent = {
                             Text(
-                                text = LineBreakModeOptions.descriptions[value] ?: "",
+                                text = mode.description(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
                         trailingContent = {
-                            if (selectedMode == value) {
+                            if (selectedMode == mode.value) {
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = stringResource(R.string.widget_selected),
@@ -663,9 +649,9 @@ private fun LineBreakBottomSheet(
                                 )
                             }
                         },
-                        modifier = Modifier.clickable { onModeSelected(value) }
+                        modifier = Modifier.clickable { onModeSelected(mode.value) }
                     )
-                    if (index < LineBreakModeOptions.options.lastIndex) {
+                    if (index < LineBreakMode.entries.lastIndex) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     }
                 }
@@ -678,10 +664,9 @@ private fun LineBreakBottomSheet(
 @Composable
 private fun ColorPickerBottomSheet(
     currentColor: Int,
-    currentColorName: String,
     colorOptions: List<BackgroundColorOption>,
     title: String,
-    onColorSelected: (Int, String) -> Unit,
+    onColorSelected: (Int) -> Unit,
     onCustomClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -711,7 +696,7 @@ private fun ColorPickerBottomSheet(
                             ColorOptionItem(
                                 option = option,
                                 isSelected = currentColor == option.color,
-                                onClick = { onColorSelected(option.color, option.name) },
+                                onClick = { onColorSelected(option.color) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -726,7 +711,7 @@ private fun ColorPickerBottomSheet(
 
             ListItem(
                 headlineContent = { Text(stringResource(R.string.custom_color)) },
-                supportingContent = { Text("输入ARGB格式颜色值") },
+                supportingContent = { Text(stringResource(R.string.color_picker_arag_hint)) },
                 leadingContent = {
                     Icon(
                         imageVector = Icons.Default.Edit,
@@ -735,7 +720,7 @@ private fun ColorPickerBottomSheet(
                     )
                 },
                 trailingContent = {
-                    if (currentColorName == "自定义") {
+                    if (currentColor !in colorOptions.map { it.color }) {
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = stringResource(R.string.widget_selected),
@@ -842,7 +827,7 @@ private fun ColorOptionItem(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = option.name,
+            text = option.label(),
             style = MaterialTheme.typography.bodySmall,
             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -853,9 +838,8 @@ private fun ColorOptionItem(
 @Composable
 private fun FontPickerBottomSheet(
     currentFontId: String,
-    currentFontName: String,
     fontOptions: List<FontOption>,
-    onFontSelected: (String, String) -> Unit,
+    onFontSelected: (String) -> Unit,
     onAddFontClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -877,7 +861,7 @@ private fun FontPickerBottomSheet(
             ) {
                 items(fontOptions) { fontOption ->
                     ListItem(
-                        headlineContent = { Text(fontOption.name) },
+                        headlineContent = { Text(fontOption.label()) },
                         supportingContent = {
                             if (fontOption.isCustom) {
                                 Text(
@@ -906,10 +890,7 @@ private fun FontPickerBottomSheet(
                             }
                         },
                         modifier = Modifier.clickable {
-                            onFontSelected(
-                                fontOption.id,
-                                fontOption.name
-                            )
+                            onFontSelected(fontOption.id)
                         }
                     )
                 }
@@ -919,7 +900,7 @@ private fun FontPickerBottomSheet(
 
             ListItem(
                 headlineContent = { Text(stringResource(R.string.add_custom_font)) },
-                supportingContent = { Text("从文件选择 .ttf 或 .otf 字体文件") },
+                supportingContent = { Text(stringResource(R.string.add_font_file_hint)) },
                 leadingContent = {
                     Icon(
                         imageVector = Icons.Default.Add,
@@ -952,7 +933,7 @@ private fun AddFontDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("添加自定义字体") },
+        title = { Text(stringResource(R.string.add_custom_font_title)) },
         text = {
             Column {
                 Text(
@@ -972,12 +953,12 @@ private fun AddFontDialog(
             TextButton(
                 onClick = { fontFilePicker.launch("font/*") }
             ) {
-                Text("选择文件")
+                Text(stringResource(R.string.select_font_file))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(stringResource(R.string.cancel_button))
             }
         }
     )
@@ -1096,20 +1077,6 @@ private fun copyFontToPrivateDir(context: Context, uri: Uri): String? {
     }
 }
 
-private fun getIntervalDisplayText(intervalHours: Float): String {
-    return when (intervalHours) {
-        0.25f -> "15分钟"
-        0.5f -> "30分钟"
-        1f -> "1小时"
-        2f -> "2小时"
-        3f -> "3小时"
-        6f -> "6小时"
-        8f -> "8小时"
-        24f -> "1天"
-        -1f -> "永不自动更新"
-        else -> "1小时"
-    }
-}
 
 private fun getKeepCountDisplayText(keepCount: Int): String =
     HistoryKeepCountOptions.options

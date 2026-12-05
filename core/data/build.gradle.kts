@@ -41,6 +41,14 @@ android {
     }
 }
 
+// 本模块没有 androidTest 源文件。AGP 仍会生成一个测试 APK，
+// 但它缺少 runner 依赖 —— 设备上会报 ClassNotFoundException。
+androidComponents {
+    beforeVariants(selector().all()) { variant ->
+        variant.enableAndroidTest = false
+    }
+}
+
 dependencies {
     implementation(project(":core:model"))
 

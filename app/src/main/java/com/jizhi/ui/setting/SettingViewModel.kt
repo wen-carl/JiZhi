@@ -49,13 +49,10 @@ class SettingViewModel @Inject constructor(
             is SettingIntent.UpdateThemeMode -> updateThemeMode(intent.mode)
             is SettingIntent.UpdateThemePalette -> updateThemePalette(intent.palette)
             is SettingIntent.UpdateLineBreakMode -> updateLineBreakMode(intent.mode)
-            is SettingIntent.UpdateBackgroundColor -> updateBackgroundColor(
-                intent.color,
-                intent.name
-            )
+            is SettingIntent.UpdateBackgroundColor -> updateBackgroundColor(intent.color)
 
-            is SettingIntent.UpdateTextColor -> updateTextColor(intent.color, intent.name)
-            is SettingIntent.UpdateFont -> updateFont(intent.fontId, intent.fontName)
+            is SettingIntent.UpdateTextColor -> updateTextColor(intent.color)
+            is SettingIntent.UpdateFont -> updateFont(intent.fontId)
             is SettingIntent.AddCustomFont -> addCustomFont(intent.fontPath)
             is SettingIntent.SetLanguage -> setLanguage(intent.language)
             is SettingIntent.NavigateBack -> navigateBack()
@@ -106,11 +103,7 @@ class SettingViewModel @Inject constructor(
                     backgroundColor = widgetPreferences.getWidgetBackgroundColor(),
                     textColor = widgetPreferences.getWidgetTextColor(),
                     fontOptions = widgetPreferences.getAllOptions(),
-                    selectedFontId = widgetPreferences.getSelectedFontId(),
-                    selectedFontName = getFontDisplayName(
-                        widgetPreferences.getSelectedFontId(),
-                        widgetPreferences.getAllOptions()
-                    )
+                    selectedFontId = widgetPreferences.getSelectedFontId()
                 )
             }
         }
@@ -167,13 +160,12 @@ class SettingViewModel @Inject constructor(
         }
     }
 
-    private fun updateBackgroundColor(color: Int, name: String) {
+    private fun updateBackgroundColor(color: Int) {
         viewModelScope.launch {
             widgetPreferences.saveWidgetBackgroundColor(color)
             _state.update {
                 it.copy(
                     backgroundColor = color,
-                    selectedColorName = name,
                     showColorSheet = false
                 )
             }
@@ -181,13 +173,12 @@ class SettingViewModel @Inject constructor(
         }
     }
 
-    private fun updateTextColor(color: Int, name: String) {
+    private fun updateTextColor(color: Int) {
         viewModelScope.launch {
             widgetPreferences.saveWidgetTextColor(color)
             _state.update {
                 it.copy(
                     textColor = color,
-                    selectedTextColorName = name,
                     showTextColorSheet = false
                 )
             }
@@ -195,13 +186,12 @@ class SettingViewModel @Inject constructor(
         }
     }
 
-    private fun updateFont(fontId: String, fontName: String) {
+    private fun updateFont(fontId: String) {
         viewModelScope.launch {
             widgetPreferences.saveSelectedFontId(fontId)
             _state.update {
                 it.copy(
                     selectedFontId = fontId,
-                    selectedFontName = fontName,
                     showFontSheet = false
                 )
             }
@@ -241,10 +231,4 @@ class SettingViewModel @Inject constructor(
         }
     }
 
-    private fun getFontDisplayName(
-        fontId: String,
-        fontOptions: List<com.jizhi.core.model.FontOption>
-    ): String {
-        return fontOptions.find { it.id == fontId }?.name ?: "衬线体"
-    }
 }

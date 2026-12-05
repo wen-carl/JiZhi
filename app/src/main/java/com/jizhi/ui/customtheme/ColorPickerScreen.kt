@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.R
+import com.jizhi.ui.theme.label
 
 /**
  * 选色页
@@ -51,7 +52,7 @@ fun ColorPickerScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(slot.displayName) },
+                title = { Text(slot.label()) },
                 navigationIcon = {
                     // 返回时**不**回滚 —— 用户可能还要继续调其它槽位。
                     // 整个编辑的取消由自定义主题页的返回箭头负责。

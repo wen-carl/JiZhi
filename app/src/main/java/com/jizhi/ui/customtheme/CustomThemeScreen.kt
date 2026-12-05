@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.R
 import com.jizhi.core.model.ColorParser
+import com.jizhi.ui.theme.label
+import com.jizhi.ui.theme.description
 
 /**
  * 自定义主题 —— 四个槽位卡片
@@ -132,11 +134,11 @@ private fun SlotCard(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = slot.displayName,
+                text = slot.label(),
                 style = MaterialTheme.typography.titleMedium
             )
             Text(
-                text = slot.description,
+                text = slot.description(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

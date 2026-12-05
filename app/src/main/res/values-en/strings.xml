@@ -43,6 +43,7 @@
     <!-- ==================== Favorite Status ==================== -->
     <string name="favorite_add">Favorite</string>
     <string name="favorite_already">Favorited</string>
+    <string name="favorite_remove">Remove Favorite</string>
     <string name="favorite_removed">Remove Favorite</string>
     <string name="update_to_widget">Update to Widget</string>
 
@@ -197,4 +198,29 @@
     <string name="picker_tab_palette">Palette</string>
     <string name="picker_tab_hsv">Picker</string>
     <string name="picker_tab_rgb">RGB</string>
+    <string name="color_picker_arag_hint">Enter an ARGB color value</string>
+    <string name="add_font_file_hint">Choose a .ttf or .otf font file</string>
+    <string name="add_custom_font_title">Add Custom Font</string>
+    <string name="theme_palette_qinghua">Blue &amp; White</string>
+    <string name="theme_palette_yanzhi">Rouge</string>
+    <string name="theme_palette_zhuansha">Cinnabar</string>
+    <string name="theme_palette_zhuqing">Bamboo</string>
+    <string name="theme_palette_dunhuang">Dunhuang</string>
+    <string name="theme_palette_qiuxiang">Autumn</string>
+    <string name="slot_primary">Primary</string>
+    <string name="slot_primary_desc">Buttons and accents</string>
+    <string name="slot_secondary">Secondary</string>
+    <string name="slot_secondary_desc">Secondary accents</string>
+    <string name="slot_tertiary">Tertiary</string>
+    <string name="slot_tertiary_desc">Highlight color</string>
+    <string name="slot_background">Background</string>
+    <string name="slot_background_desc">Base color of the whole app</string>
+    <string name="color_light_red">Light Red</string>
+    <string name="color_gold">Gold</string>
+    <string name="font_custom">Custom Font</string>
+    <string name="keep_count_100">Keep latest 100</string>
+    <string name="keep_count_200">Keep latest 200</string>
+    <string name="keep_count_500">Keep latest 500</string>
+    <string name="keep_count_1000">Keep latest 1000</string>
+    <string name="keep_count_forever">Keep all</string>
 </resources>

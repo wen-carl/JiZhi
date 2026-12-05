@@ -6,17 +6,17 @@ package com.jizhi.core.model
  * [WALLPAPER] 为 Material You 动态取色，仅 Android 12+ 可用；
  * [CUSTOM] 使用用户自选的颜色。
  */
-enum class PaletteId(val value: String, val displayName: String) {
+enum class PaletteId(val value: String) {
     /** 跟随系统壁纸（Material You） */
-    WALLPAPER("wallpaper", "跟随壁纸"),
+    WALLPAPER("wallpaper"),
 
-    QINGHUA("qinghua", "青花瓷"),
-    YANZHI("yanzhi", "胭脂"),
-    ZHUANSHA("zhuansha", "朱砂"),
-    ZHUQING("zhuqing", "竹青"),
-    DUNHUANG("dunhuang", "敦煌"),
-    QIUXIANG("qiuxiang", "秋香"),
-    CUSTOM("custom", "自定义");
+    QINGHUA("qinghua"),
+    YANZHI("yanzhi"),
+    ZHUANSHA("zhuansha"),
+    ZHUQING("zhuqing"),
+    DUNHUANG("dunhuang"),
+    QIUXIANG("qiuxiang"),
+    CUSTOM("custom");
 
     /** 是否为用户自定义 */
     val isCustom: Boolean get() = this == CUSTOM

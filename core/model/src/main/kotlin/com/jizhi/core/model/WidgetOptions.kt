@@ -5,7 +5,6 @@ package com.jizhi.core.model
  */
 data class FontOption(
     val id: String,
-    val name: String,
     val fontFamily: String,
     val isCustom: Boolean = false,
     val fontPath: String? = null
@@ -16,10 +15,10 @@ data class FontOption(
  */
 object FontOptions {
     val systemFonts = listOf(
-        FontOption("default", "系统默认", "default"),
-        FontOption("sans_serif", "无衬线体", "sans-serif"),
-        FontOption("serif", "衬线体", "serif"),
-        FontOption("monospace", "等宽体", "monospace")
+        FontOption("default", "default"),
+        FontOption("sans_serif", "sans-serif"),
+        FontOption("serif", "serif"),
+        FontOption("monospace", "monospace")
     )
 }
 
@@ -27,7 +26,6 @@ object FontOptions {
  * 背景色 / 文字色选项
  */
 data class BackgroundColorOption(
-    val name: String,
     val color: Int
 )
 
@@ -36,29 +34,29 @@ data class BackgroundColorOption(
  */
 object WidgetColors {
     val BACKGROUND_COLORS = listOf(
-        BackgroundColorOption("透明", 0x00000000.toInt()),
-        BackgroundColorOption("纯白", 0xFFFFFFFF.toInt()),
-        BackgroundColorOption("纯黑", 0xFF000000.toInt()),
-        BackgroundColorOption("浅灰", 0xFFF5F5F5.toInt()),
-        BackgroundColorOption("深灰", 0xFF333333.toInt()),
-        BackgroundColorOption("淡蓝", 0xFFE3F2FD.toInt()),
-        BackgroundColorOption("淡绿", 0xFFE8F5E9.toInt()),
-        BackgroundColorOption("淡黄", 0xFFFFFDE7.toInt()),
-        BackgroundColorOption("淡粉", 0xFFFCE4EC.toInt()),
-        BackgroundColorOption("淡紫", 0xFFF3E5F5.toInt()),
-        BackgroundColorOption("半透明黑", 0x80000000.toInt()),
-        BackgroundColorOption("半透明白", 0x80FFFFFF.toInt())
+        BackgroundColorOption(0x00000000.toInt()),
+        BackgroundColorOption(0xFFFFFFFF.toInt()),
+        BackgroundColorOption(0xFF000000.toInt()),
+        BackgroundColorOption(0xFFF5F5F5.toInt()),
+        BackgroundColorOption(0xFF333333.toInt()),
+        BackgroundColorOption(0xFFE3F2FD.toInt()),
+        BackgroundColorOption(0xFFE8F5E9.toInt()),
+        BackgroundColorOption(0xFFFFFDE7.toInt()),
+        BackgroundColorOption(0xFFFCE4EC.toInt()),
+        BackgroundColorOption(0xFFF3E5F5.toInt()),
+        BackgroundColorOption(0x80000000.toInt()),
+        BackgroundColorOption(0x80FFFFFF.toInt())
     )
 
     val TEXT_COLORS = listOf(
-        BackgroundColorOption("纯白", 0xFFFFFFFF.toInt()),
-        BackgroundColorOption("纯黑", 0xFF000000.toInt()),
-        BackgroundColorOption("浅灰", 0xFFE0E0E0.toInt()),
-        BackgroundColorOption("深灰", 0xFF333333.toInt()),
-        BackgroundColorOption("淡红", 0xFFFFCDD2.toInt()),
-        BackgroundColorOption("淡蓝", 0xFFBBDEFB.toInt()),
-        BackgroundColorOption("淡绿", 0xFFC8E6C9.toInt()),
-        BackgroundColorOption("金色", 0xFFFFD54F.toInt())
+        BackgroundColorOption(0xFFFFFFFF.toInt()),
+        BackgroundColorOption(0xFF000000.toInt()),
+        BackgroundColorOption(0xFFE0E0E0.toInt()),
+        BackgroundColorOption(0xFF333333.toInt()),
+        BackgroundColorOption(0xFFFFCDD2.toInt()),
+        BackgroundColorOption(0xFFBBDEFB.toInt()),
+        BackgroundColorOption(0xFFC8E6C9.toInt()),
+        BackgroundColorOption(0xFFFFD54F.toInt())
     )
 }
 

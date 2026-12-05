@@ -49,6 +49,7 @@
     <!-- 喜欢状态 -->
     <string name="favorite_add">喜欢</string>
     <string name="favorite_already">已喜欢</string>
+    <string name="favorite_remove">取消喜欢</string>
     <string name="favorite_removed">取消喜欢</string>
     <string name="update_to_widget">更新到小组件</string>
 
@@ -197,4 +198,29 @@
     <string name="picker_tab_palette">色盘</string>
     <string name="picker_tab_hsv">取色器</string>
     <string name="picker_tab_rgb">RGB</string>
+    <string name="color_picker_arag_hint">输入 ARGB 格式颜色值</string>
+    <string name="add_font_file_hint">从文件选择 .ttf 或 .otf 字体文件</string>
+    <string name="add_custom_font_title">添加自定义字体</string>
+    <string name="theme_palette_qinghua">青花瓷</string>
+    <string name="theme_palette_yanzhi">胭脂</string>
+    <string name="theme_palette_zhuansha">朱砂</string>
+    <string name="theme_palette_zhuqing">竹青</string>
+    <string name="theme_palette_dunhuang">敦煌</string>
+    <string name="theme_palette_qiuxiang">秋香</string>
+    <string name="slot_primary">主色</string>
+    <string name="slot_primary_desc">按钮与强调色</string>
+    <string name="slot_secondary">次色</string>
+    <string name="slot_secondary_desc">次级强调</string>
+    <string name="slot_tertiary">第三色</string>
+    <string name="slot_tertiary_desc">点缀色</string>
+    <string name="slot_background">背景色</string>
+    <string name="slot_background_desc">整个 App 的底色</string>
+    <string name="color_light_red">淡红</string>
+    <string name="color_gold">金色</string>
+    <string name="font_custom">自定义字体</string>
+    <string name="keep_count_100">保留最近 100 条</string>
+    <string name="keep_count_200">保留最近 200 条</string>
+    <string name="keep_count_500">保留最近 500 条</string>
+    <string name="keep_count_1000">保留最近 1000 条</string>
+    <string name="keep_count_forever">永久保留</string>
 </resources>

@@ -25,8 +25,13 @@ class FakeSentenceRepository(
     var networkCalled = false
         private set
 
+    /** 网络请求次数 —— 首屏加载本身会请求一次，断言需比较增量 */
+    var networkCallCount = 0
+        private set
+
     override suspend fun getTodaySentence(): Result<SentenceResponse> {
         networkCalled = true
+        networkCallCount++
         val entity = sentences.value.firstOrNull()
             ?: return Result.failure(Exception("无数据"))
         return Result.success(

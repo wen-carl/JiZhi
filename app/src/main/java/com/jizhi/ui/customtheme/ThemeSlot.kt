@@ -5,15 +5,11 @@ import com.jizhi.core.model.ThemeSeeds
 /**
  * 自定义主题的四个槽位
  */
-enum class ThemeSlot(
-    val key: String,
-    val displayName: String,
-    val description: String
-) {
-    PRIMARY("primary", "主色", "按钮与强调色"),
-    SECONDARY("secondary", "次色", "次级强调"),
-    TERTIARY("tertiary", "第三色", "点缀色"),
-    BACKGROUND("background", "背景色", "整个 App 的底色");
+enum class ThemeSlot(val key: String) {
+    PRIMARY("primary"),
+    SECONDARY("secondary"),
+    TERTIARY("tertiary"),
+    BACKGROUND("background");
 
     companion object {
         fun fromKey(key: String): ThemeSlot =

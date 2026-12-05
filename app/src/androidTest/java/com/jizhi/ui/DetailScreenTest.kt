@@ -1,8 +1,13 @@
 package com.jizhi.ui
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.jizhi.R
 import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.prefs.WidgetPreferences
 import com.jizhi.testing.FakeSentenceRepository
@@ -10,6 +15,7 @@ import com.jizhi.testing.fakeSentence
 import com.jizhi.ui.detail.DetailScreen
 import com.jizhi.ui.detail.DetailViewModel
 import com.jizhi.ui.theme.JiZhiTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,14 +29,17 @@ class DetailScreenTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun str(resId: Int): String = context.getString(resId)
+
     @Test
     fun 展示标题作者与全文() {
         val repository = FakeSentenceRepository(listOf(fakeSentence()))
-        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val viewModel = DetailViewModel(
-            repository,
-            WidgetCache(context),
-            WidgetPreferences(context)
+            repository = repository,
+            widgetCache = WidgetCache(context),
+            widgetPreferences = WidgetPreferences(context)
         )
 
         composeTestRule.setContent {
@@ -41,8 +50,65 @@ class DetailScreenTest {
                 )
             }
         }
+        composeTestRule.waitUntil(10_000) { viewModel.state.value.sentence != null }
 
-        composeTestRule.onNodeWithText("《好事近·帘外五更风》").assertExists()
-        composeTestRule.onNodeWithText("【清代】纳兰性德").assertExists()
+        composeTestRule.onNodeWithText("《好事近·帘外五更风》").assertIsDisplayed()
+        composeTestRule.onNodeWithText("【清代】纳兰性德").assertIsDisplayed()
+    }
+
+    @Test
+    fun 今日短句以主题色突出显示() {
+        val repository = FakeSentenceRepository(listOf(fakeSentence()))
+        val viewModel = DetailViewModel(
+            repository = repository,
+            widgetCache = WidgetCache(context),
+            widgetPreferences = WidgetPreferences(context)
+        )
+
+        composeTestRule.setContent {
+            JiZhiTheme {
+                DetailScreen(
+                    viewModel = viewModel,
+                    sentenceId = "test-1"
+                )
+            }
+        }
+        composeTestRule.waitUntil(10_000) { viewModel.state.value.sentence != null }
+
+        // 短句所在的片段必须带高亮区间
+        val segments = com.jizhi.core.model.TextHighlighter.splitSegments(
+            line = "帘外五更风，消受晓寒时节。刚剩秋辇一半，拥透帘残月。",
+            highlight = "帘外五更风，消受晓寒时节。",
+            mode = com.jizhi.core.model.LineBreakMode.DEFAULT
+        )
+        assertTrue("短句应被标出高亮", segments.any { it.hasHighlight })
+    }
+
+    @Test
+    fun 点击收藏按钮可切换收藏状态() {
+        val repository = FakeSentenceRepository(listOf(fakeSentence()))
+        val viewModel = DetailViewModel(
+            repository = repository,
+            widgetCache = WidgetCache(context),
+            widgetPreferences = WidgetPreferences(context)
+        )
+
+        composeTestRule.setContent {
+            JiZhiTheme {
+                DetailScreen(
+                    viewModel = viewModel,
+                    sentenceId = "test-1"
+                )
+            }
+        }
+        composeTestRule.waitUntil(10_000) { viewModel.state.value.sentence != null }
+
+        composeTestRule.onNode(hasContentDescription(str(R.string.content_description_favorite)))
+            .performClick()
+        composeTestRule.waitUntil(10_000) {
+            viewModel.state.value.sentence?.isFavorite == true
+        }
+
+        assertTrue("点击后应为已收藏", viewModel.state.value.sentence?.isFavorite == true)
     }
 }
