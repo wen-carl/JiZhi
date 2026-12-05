@@ -2,8 +2,8 @@
 
 <div align="center">
 
-![Kotlin](https://img.shields.io/badge/Kotlin-2.2.20-blue?logo=kotlin)
-![Jetpack Compose](https://img.shields.io/badge/Compose-BOM%202024.02.00-blue)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-blue?logo=kotlin)
+![Jetpack Compose](https://img.shields.io/badge/Compose-BOM%202026.12.00-blue)
 ![License](https://img.shields.io/badge/License-Apache%202.0-green)
 ![Min SDK](https://img.shields.io/badge/Min%20SDK-24-orange)
 
@@ -21,8 +21,8 @@ JiZhi (几枝) is an elegant Android poetry app that delivers a classic Chinese 
 - **Favorites**: One-tap收藏 favorite poems
 
 ### Smart Detection
-- **Ci Detection**: Intelligently detect词牌名 and switch layout styles (Poem vs Ci)
-- **800+ 词牌名 Database**: Built-in complete词牌名 database
+- **Ci Detection**: Intelligently detect the poetic form (Poem vs. Ci 词牌) and switch layout styles
+- **1200+ Ci-form (词牌) Database**: built-in database with variant mappings
 
 ### Home Screen Widget
 - **Multiple Sizes**: Support 1x1, 2x2, 2x4, 3x4 widget sizes
@@ -40,33 +40,42 @@ JiZhi (几枝) is an elegant Android poetry app that delivers a classic Chinese 
 
 | Category | Technology |
 |----------|------------|
-| **Language** | Kotlin 2.2.20 |
-| **UI Framework** | Jetpack Compose (BOM 2024.02.00) |
-| **Dependency Injection** | Hilt 2.50 |
-| **Local Storage** | Room + DataStore |
-| **Networking** | Retrofit + OkHttp |
-| **Background Tasks** | WorkManager |
-| **Architecture** | MVVM + Clean Architecture |
+| **Language** | Kotlin 2.4.21 |
+| **UI Framework** | Jetpack Compose (BOM 2026.12.00) |
+| **Dependency Injection** | Hilt 2.61 |
+| **Local Storage** | Room 2.8.5 + DataStore 1.3.0 |
+| **Networking** | Retrofit 2.12.0 + OkHttp 4.12.1 |
+| **Background Tasks** | WorkManager 2.12.0 |
+| **Architecture** | MVI (State / Intent / SideEffect) with a pure reducer |
+| **Build** | AGP 9.4.1 / Gradle 9.9.3 / compileSdk 37 / minSdk 24 |
 
 ## Project Structure
 
 ```
-com.jizhi/
-├── ui/                          # UI Layer
-│   ├── main/                   # Main Screen (MainActivity, MainScreen)
-│   ├── history/                # History Screen
-│   ├── detail/                 # Poem Detail Screen
-│   ├── setting/                # Settings Screen
-│   └── theme/                  # Compose Theme
-├── data/                       # Data Layer
-│   ├── local/                  # Local Data (Room, DataStore)
-│   ├── remote/                 # Remote API
-│   ├── PoemType.kt             # 词牌名 Detection
-│   └── PoemFormatter.kt        # Content Formatting
-├── di/                         # Hilt Modules
-├── repository/                 # Repository
-├── worker/                     # WorkManager Tasks
-└── widget/                     # Home Screen Widget
+JiZhi/
+├── core/
+│   ├── model/            Pure Kotlin/JVM — zero Android dependencies
+│   │   ├── Sentence.kt           Domain model
+│   │   ├── PoemTypeDetector.kt   Poem vs. Ci (词牌) detection
+│   │   ├── LineFormatter.kt      Three-tier line breaking (single implementation)
+│   │   ├── Highlighter.kt        Precise highlight of the daily short line
+│   │   ├── TextHighlighter.kt    Segment splitting for highlighting
+│   │   ├── WidgetOptions.kt      Font / colour / interval options
+│   │   └── resources/ci_titles.json   Ci-form database (1200+ entries)
+│   └── data/             Android Library
+│       ├── db/           Room: entity / DAO / database / migrations
+│       ├── prefs/        DataStore: token / widget cache / user settings
+│       ├── remote/       Retrofit API and DTOs
+│       ├── repo/         Repository interfaces and implementations
+│       └── di/           Hilt modules
+└── app/                  Android Application
+    ├── ui/               Four screens (main / detail / history / settings)
+    │   └── theme/        Theme and fonts
+    ├── ui/customtheme/   Custom theme editor and colour picker
+    ├── ui/navigation/    Compose Navigation
+    ├── widget/           Glance home-screen widget
+    ├── worker/           WorkManager background update
+    └── di/               Hilt modules
 ```
 
 ## Getting Started
@@ -75,7 +84,7 @@ com.jizhi/
 
 - Android Studio Arctic Fox or higher
 - JDK 17+
-- Android SDK 36
+- Android SDK 37
 
 ### Build Project
 
