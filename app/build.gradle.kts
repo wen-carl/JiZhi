@@ -4,6 +4,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.detekt)
+    alias(libs.plugins.roborazzi)
 
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -174,6 +175,12 @@ kotlin {
 }
 
 
+// 基线图放在源码目录里，随代码一起提交 ——
+// 放在 build/ 下每次都要重新生成，也就失去了「回归对比」的意义。
+roborazzi {
+    outputDir.set(file("$projectDir/src/test/screenshots"))
+}
+
 detekt {
     // 以 detekt 自带的默认规则集为底，再叠加 config/detekt/detekt.yml 的调整
     buildUponDefaultConfig = true
@@ -195,6 +202,15 @@ detekt {
 dependencies {
     // detekt-formatting：ktlint 的格式规则（未用 import、重复 import、缩进等）
     detektPlugins(libs.detekt.formatting)
+
+    // 截图测试（视觉回归）
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+
+    // 截图测试要跑 Compose：需要测试规则与 AndroidJUnit4 落在单元测试源集上
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.junit)
     // 模块依赖
     implementation(project(":core:model"))
     implementation(project(":core:data"))

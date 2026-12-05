@@ -52,6 +52,14 @@ jobs:
     - name: 静态检查
       run: ./gradlew detekt --stacktrace
 
+    # 6.6 视觉回归（Roborazzi）
+    #     把当前界面渲染结果与 app/src/test/screenshots/ 下的基线图逐张对比，
+    #     不一致就失败。基线图随代码一起提交（它们是「期望值」，
+    #     不是构建中间产物 —— 放在 build/ 下每次都要重新生成，
+    #     也就失去了回归对比的意义）。
+    - name: 视觉回归
+      run: ./gradlew verifyRoborazziDebug --stacktrace
+
     # 6.5 构建 Release 包
     #     R8 混淆、资源收缩、release 打包链路此前从未在 CI 中验证过，
     #     意味着一次发版可能在 CI 全绿的假象下仍然构建失败。
