@@ -39,6 +39,13 @@ import androidx.compose.ui.unit.sp
 import com.jizhi.core.model.ColorPalette
 import com.jizhi.core.model.ColorParser
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource
+import com.jizhi.R
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * 色盘网格
@@ -52,21 +59,23 @@ fun ColorGrid(
     modifier: Modifier = Modifier
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(8),
+        // 自适应列宽：固定 8 列时每格仅约 45dp，英文名（Ultramarine、Sandalwood）
+        // 会被硬拆到两行。Adaptive 让每格至少 52dp，名字可完整显示。
+        columns = GridCells.Adaptive(minSize = 52.dp),
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(ColorPalette.materialColors) { color ->
             ColorSwatch(color = color, selected = selected == color, onClick = { onSelect(color) })
         }
 
-        items(ColorPalette.traditionalColors) { (name, color) ->
+        items(ColorPalette.traditionalColors) { (nameKey, color) ->
             ColorSwatch(
                 color = color,
                 selected = selected == color,
                 onClick = { onSelect(color) },
-                name = name
+                name = traditionalColorName(nameKey)
             )
         }
     }
@@ -104,12 +113,18 @@ private fun ColorSwatch(
                 .semantics { contentDescription = name ?: "" }
         )
         if (name != null) {
+            // 8 列网格的色块较窄，英文名（如 Ultramarine / Sandalwood）
+            // 单行会被裁掉，故缩小字号并允许折行
             Text(
                 text = name,
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = 9.sp,
+                fontSize = 8.sp,
+                lineHeight = 9.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Visible,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
@@ -118,7 +133,8 @@ private fun ColorSwatch(
 /**
  * HSV 取色器
  *
- * 色相环用 Canvas 绘制，明度与饱和度用滑块。
+ * 三个滑块：色相 / 饱和度 / 明度。
+ * 轨道用真实渐变 —— 色相是彩虹，饱和度由当前色渐变到灰，明度由黑经当前色到白。
  */
 @Composable
 fun HsvPicker(
@@ -134,21 +150,24 @@ fun HsvPicker(
     var saturation by remember(initial) { mutableStateOf(initialSat) }
     var lightness by remember(initial) { mutableStateOf(initialLight) }
 
-    // 以当前 HSL 合成预览色
     val preview = remember(hue, saturation, lightness) {
         ColorPalette.hslToArgb(hue.toDouble(), saturation, lightness)
     }
 
-    // 明度滑块上的渐变条
-    val lightnessGradient = remember(hue, saturation) {
-        listOf(0f, 0.25f, 0.5f, 0.75f, 1f).map {
-            Color(ColorPalette.hslToArgb(hue.toDouble(), saturation, it))
+    // 色相轨道：彩虹
+    val hueGradient: List<Color> = remember {
+        (0..360 step 30).map { Color(ColorPalette.hslToArgb(it.toDouble(), 1f, 0.5f)) }
+    }
+    // 饱和度轨道：当前色 → 灰
+    val saturationGradient: List<Color> = remember(hue, lightness) {
+        listOf(1f, 0.5f, 0f).map {
+            Color(ColorPalette.hslToArgb(hue.toDouble(), it, lightness))
         }
     }
-
-    val saturationGradient = remember(hue, lightness) {
-        listOf(0f, 0.25f, 0.5f, 0.75f, 1f).map {
-            Color(ColorPalette.hslToArgb(hue.toDouble(), it, lightness))
+    // 明度轨道：黑 → 当前色 → 白
+    val lightnessGradient: List<Color> = remember(hue, saturation) {
+        listOf(0f, 0.5f, 1f).map {
+            Color(ColorPalette.hslToArgb(hue.toDouble(), saturation, it))
         }
     }
 
@@ -170,48 +189,94 @@ fun HsvPicker(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
-        Slider(
+        SliderRow(
+            label = stringResource(R.string.picker_hue),
             value = hue,
+            valueRange = 0f..360f,
+            gradient = hueGradient,
             onValueChange = {
                 hue = it
                 onColorChanged(ColorPalette.hslToArgb(hue.toDouble(), saturation, lightness))
-            },
-            valueRange = 0f..360f,
-            colors = androidx.compose.material3.SliderDefaults.colors(
-                thumbColor = Color(preview),
-                activeTrackColor = Color(preview),
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            }
         )
 
-        Slider(
+        SliderRow(
+            label = stringResource(R.string.picker_saturation),
             value = saturation,
+            valueRange = 0f..1f,
+            gradient = saturationGradient,
             onValueChange = {
                 saturation = it
                 onColorChanged(ColorPalette.hslToArgb(hue.toDouble(), saturation, lightness))
-            },
-            valueRange = 0f..1f,
-            colors = androidx.compose.material3.SliderDefaults.colors(
-                thumbColor = Color(preview),
-                activeTrackColor = Color(preview),
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            }
         )
 
-        Slider(
+        SliderRow(
+            label = stringResource(R.string.picker_lightness),
             value = lightness,
+            valueRange = 0f..1f,
+            gradient = lightnessGradient,
             onValueChange = {
                 lightness = it
                 onColorChanged(ColorPalette.hslToArgb(hue.toDouble(), saturation, lightness))
+            }
+        )
+    }
+}
+
+/**
+ * 带标签与渐变轨道的滑块
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SliderRow(
+    label: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    gradient: List<Color>,
+    onValueChange: (Float) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    sliderState = sliderState,
+                    colors = SliderDefaults.colors(
+                        activeTrackColor = Color.Transparent,
+                        inactiveTrackColor = Color.Transparent
+                    ),
+                    modifier = Modifier.drawBehind {
+                        drawGradientTrack(gradient)
+                    }
+                )
             },
-            valueRange = 0f..1f,
-            colors = androidx.compose.material3.SliderDefaults.colors(
-                thumbColor = Color(preview),
-                activeTrackColor = Color(preview),
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+        )
+    }
+}
+
+/**
+ * 在轨道上绘制渐变
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGradientTrack(
+    colors: List<Color>
+) {
+    if (colors.isEmpty()) return
+    val step = size.width / colors.size
+    colors.forEachIndexed { index, color ->
+        drawRect(
+            color = color,
+            topLeft = androidx.compose.ui.geometry.Offset(step * index, 0f),
+            size = androidx.compose.ui.geometry.Size(step + 1f, size.height)
         )
     }
 }
@@ -241,62 +306,45 @@ fun RgbEditor(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "R",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.width(20.dp)
-            )
-            Slider(
-                value = ((current shr 16) and 0xFF).toFloat(),
-                onValueChange = {
-                    val r: Int = it.roundToInt().coerceIn(0, 255)
-                    val next: Int = (current and 0xFF00FFFF.toInt()) or (r shl 16)
-                    hex = ColorParser.format(next)
-                    error = false
-                    onColorChanged(next)
-                },
-                valueRange = 0f..255f
-            )
-        }
+        // 每条通道用「黑 → 纯色」渐变，符合常见取色器习惯
+        ChannelSlider(
+            channel = "R",
+            value = ((current shr 16) and 0xFF).toFloat(),
+            gradient = listOf(Color.Black, Color.Red),
+            onValueChange = { v ->
+                val r: Int = v.roundToInt().coerceIn(0, 255)
+                val next: Int = (current and 0xFF00FFFF.toInt()) or (r shl 16)
+                hex = ColorParser.format(next)
+                error = false
+                onColorChanged(next)
+            }
+        )
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "G",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.width(20.dp)
-            )
-            Slider(
-                value = ((current shr 8) and 0xFF).toFloat(),
-                onValueChange = {
-                    val g: Int = it.roundToInt().coerceIn(0, 255)
-                    val next: Int = (current and 0xFFFF00FF.toInt()) or (g shl 8)
-                    hex = ColorParser.format(next)
-                    error = false
-                    onColorChanged(next)
-                },
-                valueRange = 0f..255f
-            )
-        }
+        ChannelSlider(
+            channel = "G",
+            value = ((current shr 8) and 0xFF).toFloat(),
+            gradient = listOf(Color.Black, Color.Green),
+            onValueChange = { v ->
+                val g: Int = v.roundToInt().coerceIn(0, 255)
+                val next: Int = (current and 0xFFFF00FF.toInt()) or (g shl 8)
+                hex = ColorParser.format(next)
+                error = false
+                onColorChanged(next)
+            }
+        )
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "B",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.width(20.dp)
-            )
-            Slider(
-                value = (current and 0xFF).toFloat(),
-                onValueChange = {
-                    val b: Int = it.roundToInt().coerceIn(0, 255)
-                    val next: Int = (current and 0xFFFFFF00.toInt()) or b
-                    hex = ColorParser.format(next)
-                    error = false
-                    onColorChanged(next)
-                },
-                valueRange = 0f..255f
-            )
-        }
+        ChannelSlider(
+            channel = "B",
+            value = (current and 0xFF).toFloat(),
+            gradient = listOf(Color.Black, Color.Blue),
+            onValueChange = { v ->
+                val b: Int = v.roundToInt().coerceIn(0, 255)
+                val next: Int = (current and 0xFFFFFF00.toInt()) or b
+                hex = ColorParser.format(next)
+                error = false
+                onColorChanged(next)
+            }
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -312,6 +360,43 @@ fun RgbEditor(
                 } else {
                     error = true
                 }
+            }
+        )
+    }
+}
+
+/**
+ * 单个颜色通道的滑块
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ChannelSlider(
+    channel: String,
+    value: Float,
+    gradient: List<Color>,
+    onValueChange: (Float) -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = channel,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.width(20.dp)
+        )
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = 0f..255f,
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    sliderState = sliderState,
+                    colors = SliderDefaults.colors(
+                        activeTrackColor = Color.Transparent,
+                        inactiveTrackColor = Color.Transparent
+                    ),
+                    modifier = Modifier.drawBehind {
+                        drawGradientTrack(gradient)
+                    }
+                )
             }
         )
     }

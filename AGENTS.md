@@ -228,14 +228,25 @@ DTO 统一用 kotlinx.serialization（`@Serializable`），字段名与 JSON key
 | 层次 | 数量 | 说明 |
 |------|------|------|
 | 单元测试 | 57 个 | `core/model` 纯 JVM + `core/data` 转换器/序列化契约 |
-| UI 测试 | 5 个 | `app/src/androidTest`，Compose，需模拟器 |
+| UI 测试 | 15 个 | `app/src/androidTest`，Compose，需模拟器（Pixel_10a / Android 17 已验证通过） |
 
 单元测试覆盖：诗词判定、词牌库完整性、换行规则、短句高亮、颜色解析、
-更新周期换算、Room 转换器、API JSON 契约。
+更新周期换算、Room 转换器、API JSON 契约、HSL 转换、色盘完整性。
+
+UI 测试覆盖：主屏加载/换一句/刷新/收藏、详情页标题与高亮、历史页列表与收藏、
+设置页外观分组与主题切换链路（设置页 → ViewModel → ThemeManager → 全局生效）。
+
+```bash
+./gradlew :core:model:test :core:data:testDebugUnitTest   # 单元测试
+./gradlew :app:connectedDebugAndroidTest                    # UI 测试（需模拟器）
+```
 
 ## 已知问题
 
-1. **UI 测试未在本地运行**：本地无 AVD，需 CI 的 `ui-test` job 执行
+1. **AGP 9 / Gradle 9 迁移未做**：AGP 9 强制启用内建 Kotlin，外部 `kotlin-android`
+   插件会因 `BaseExtension` 强转失败；需切到 `android.builtInKotlin=true` 并调整
+   KSP / Hilt / Compose 插件。详见 `docs/superpowers/specs/2026-12-03-jizhi-refactor-design.md`
+   的「AGP 9 迁移的实测结论」。
 2. **Glance 不支持自定义字体**：小组件只能用系统字族
 3. **词牌名列表需持续补充**：见 `core/model/AGENTS.md` 的验收锚点
 4. **API 稳定性**：依赖第三方 API（按日固定返回一句）
