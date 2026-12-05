@@ -161,4 +161,46 @@ class MainViewModelTest {
             repository.sentences.value.first().isFavorite
         )
     }
+
+    // ==================== 纯归约函数 ====================
+    //
+    // 状态迁移全部集中在 reduce(state, intent) 里 —— 它不碰 IO、
+    // 不依赖协程调度，因此可以脱离 VM 的异步路径直接断言。
+    // 这几条不需要 advanceUntilIdle，也不会因为时序而偶发失败。
+
+    @Test
+    fun `归约函数把加载成功落到状态上`() {
+        val vm = viewModel(FakeSentenceRepository())
+        val sentence = fakeSentence(id = "s1")
+
+        val next = vm.reduce(MainState.initial(), MainIntent.LoadSucceeded(sentence))
+
+        assertEquals("应带上加载到的诗句", sentence, next.sentence)
+        assertFalse("加载完成后不应再是加载中", next.isLoading)
+        assertNull("加载成功不应有错误", next.error)
+        assertEquals("收藏标记取自诗句本身", sentence.isFavorite, next.isFavorite)
+    }
+
+    @Test
+    fun `归约函数把加载失败落到错误上`() {
+        val vm = viewModel(FakeSentenceRepository())
+
+        val next = vm.reduce(MainState.initial(), MainIntent.LoadFailed("出错了"))
+
+        assertEquals("出错了", next.error)
+        assertFalse("加载结束后不应再是加载中", next.isLoading)
+        assertNull("失败时不应有诗句", next.sentence)
+    }
+
+    @Test
+    fun `归约函数在收藏写入之后才翻转收藏标记`() {
+        val vm = viewModel(FakeSentenceRepository())
+        val before = MainState.initial().copy(sentence = fakeSentence(id = "s1"))
+
+        // 收藏意图本身不改状态 —— 仓库写成功之后才由内部意图翻转
+        assertEquals("收藏意图本身不应改状态", before, vm.reduce(before, MainIntent.ToggleFavorite))
+
+        val after = vm.reduce(before, MainIntent.FavoriteUpdated(true))
+        assertTrue("收藏写入后应变为已收藏", after.isFavorite)
+    }
 }

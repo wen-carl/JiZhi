@@ -48,26 +48,89 @@ class MainViewModel @Inject constructor(
         // 换行模式由设置页决定，订阅后随设置变化即时生效
         viewModelScope.launch {
             widgetPreferences.getLineBreakModeFlow().collectLatest { mode ->
-                _state.update { it.copy(lineBreakMode = mode) }
+                processIntent(MainIntent.LineBreakModeChanged(mode))
             }
         }
     }
 
     fun processIntent(intent: MainIntent) {
+        // 刷新与换一句都有「进行中就不再重复触发」的守卫。
+        // 守卫必须基于**归约之前**的状态判断 —— 归约本身会把「进行中」标记打开，
+        // 之后再判断就分不清是「刚刚点的」还是「早就在跑的」。
+        val before = _state.value
+
+        // 1. 纯状态迁移 —— 不碰 IO、不发副作用
+        _state.update { reduce(it, intent) }
+
+        // 2. 副作用
         when (intent) {
             is MainIntent.LoadTodaySentence -> loadTodaySentence(intent.fromWidget)
-
             is MainIntent.ToggleFavorite -> toggleFavorite()
-            is MainIntent.Shuffle -> shuffle()
-            is MainIntent.Refresh -> refresh()
+            is MainIntent.Shuffle -> if (!before.isShuffling) shuffle()
+            is MainIntent.Refresh -> if (!before.isRefreshing) refresh()
             is MainIntent.NavigateToDetail -> navigateToDetail(intent.sentenceId)
             is MainIntent.NavigateToHistory -> navigateToHistory()
             is MainIntent.NavigateToSettings -> navigateToSettings()
+            // 内部意图只改状态，没有副作用
+            is MainIntent.LoadStarted,
+            is MainIntent.LoadSucceeded,
+            is MainIntent.LoadFailed,
+            is MainIntent.SentenceUpdated,
+            is MainIntent.FavoriteUpdated,
+            is MainIntent.Shuffled,
+            is MainIntent.ShuffleExhausted,
+            is MainIntent.RefreshFinished,
+            is MainIntent.LineBreakModeChanged -> Unit
         }
     }
 
+    /**
+     * 纯状态归约
+     *
+     * 同样的 (state, intent) 永远得到同样的新状态：不读 IO、不发副作用、
+     * 不依赖协程调度。因此状态机可以脱离协程直接单测。
+     *
+     * internal 是为了让单测能直接验证每一条迁移。
+     */
+    internal fun reduce(state: MainState, intent: MainIntent): MainState =
+        when (intent) {
+            // 用户意图：换一句 / 刷新先打开「进行中」标记
+            is MainIntent.Shuffle -> state.copy(isShuffling = true)
+            is MainIntent.Refresh -> state.copy(isRefreshing = true)
+            // 用户意图：加载入口把页面切到加载态
+            is MainIntent.LoadTodaySentence -> state.copy(isLoading = true, isWidgetMode = intent.fromWidget)
+            // 用户意图：收藏要等仓库写成功才翻转，所以这里不改状态
+            is MainIntent.ToggleFavorite -> state
+            is MainIntent.NavigateToDetail -> state
+            is MainIntent.NavigateToHistory -> state
+            is MainIntent.NavigateToSettings -> state
+
+            // 内部意图：副作用的结果回灌
+            is MainIntent.LoadStarted -> state.copy(isLoading = true)
+            is MainIntent.LoadSucceeded -> state.copy(
+                isLoading = false,
+                sentence = intent.sentence,
+                isFavorite = intent.sentence.isFavorite,
+                error = null
+            )
+            is MainIntent.LoadFailed -> state.copy(isLoading = false, error = intent.error)
+            is MainIntent.SentenceUpdated -> state.copy(
+                sentence = intent.sentence,
+                isFavorite = intent.sentence.isFavorite
+            )
+            is MainIntent.FavoriteUpdated -> state.copy(isFavorite = intent.isFavorite)
+            is MainIntent.Shuffled -> state.copy(
+                isShuffling = false,
+                sentence = intent.sentence,
+                isFavorite = intent.sentence.isFavorite,
+                error = null
+            )
+            is MainIntent.ShuffleExhausted -> state.copy(isShuffling = false)
+            is MainIntent.RefreshFinished -> state.copy(isRefreshing = false)
+            is MainIntent.LineBreakModeChanged -> state.copy(lineBreakMode = intent.mode)
+        }
+
     private fun loadTodaySentence(fromWidget: Boolean) {
-        _state.update { it.copy(isLoading = true, isWidgetMode = fromWidget) }
         if (fromWidget) {
             loadFromWidget()
         } else {
@@ -85,36 +148,15 @@ class MainViewModel @Inject constructor(
                     if (widgetData.id.isNotEmpty()) {
                         val sentence = repository.getSentenceById(widgetData.id)
                         if (sentence != null) {
-                            _state.update {
-                                it.copy(
-                                    isLoading = false,
-                                    sentence = sentence,
-                                    isFavorite = sentence.isFavorite,
-                                    error = null
-                                )
-                            }
+                            processIntent(MainIntent.LoadSucceeded(sentence))
                             startSentenceListener(sentence.id)
                         } else {
                             val fallback = widgetData.toDomain()
-                            _state.update {
-                                it.copy(
-                                    isLoading = false,
-                                    sentence = fallback,
-                                    isFavorite = widgetData.isFavorite,
-                                    error = null
-                                )
-                            }
+                            processIntent(MainIntent.LoadSucceeded(fallback))
                         }
                     } else {
                         val fallback = widgetData.toDomain()
-                        _state.update {
-                            it.copy(
-                                isLoading = false,
-                                sentence = fallback,
-                                isFavorite = widgetData.isFavorite,
-                                error = null
-                            )
-                        }
+                        processIntent(MainIntent.LoadSucceeded(fallback))
                     }
                 } else {
                     loadFromHistory()
@@ -131,56 +173,41 @@ class MainViewModel @Inject constructor(
                 val sentence = repository.getRandomSentenceFromHistory()
                 if (sentence != null) {
                     currentSentenceId = sentence.id
-                    _state.update {
-                        it.copy(
-                            isLoading = false,
-                            sentence = sentence,
-                            isFavorite = sentence.isFavorite,
-                            error = null
-                        )
-                    }
+                    processIntent(MainIntent.LoadSucceeded(sentence))
                     startSentenceListener(sentence.id)
                 } else {
-                    _state.update { it.copy(isLoading = false, error = context.getString(R.string.error_no_data)) }
+                    processIntent(MainIntent.LoadFailed(context.getString(R.string.error_no_data)))
                 }
             } catch (e: Exception) {
-                _state.update { it.copy(isLoading = false, error = context.getString(R.string.error_load_failed)) }
+                processIntent(MainIntent.LoadFailed(context.getString(R.string.error_load_failed)))
             }
         }
     }
 
     private fun loadFromApi() {
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true) }
+            processIntent(MainIntent.LoadStarted)
 
             repository.getTodaySentence()
                 .onSuccess { sentence ->
                     // 仓库已经完成「网络 DTO → 领域模型」的映射，
                     // 这里不再重复映射一次。
-                    _state.update {
-                        it.copy(
-                            isLoading = false,
-                            sentence = sentence,
-                            isFavorite = sentence.isFavorite,
-                            error = null
-                        )
-                    }
+                    processIntent(MainIntent.LoadSucceeded(sentence))
                     currentSentenceId = sentence.id
                     startSentenceListener(sentence.id)
                     updateWidget()
                     saveToWidget(sentence)
                 }
                 .onFailure { e ->
-                    _state.update {
-                        it.copy(
-                            isLoading = false,
+                    processIntent(
+                        MainIntent.LoadFailed(
                             // 服务端返回的错误原因优先显示 —— core:data 已不再产出中文文案，
                             // 这里透传 e.message 不会破坏本地化；
                             // 拿不到原因时回落到本地化文案
-                            error = e.message?.takeIf { msg -> msg.isNotBlank() }
+                            e.message?.takeIf { msg -> msg.isNotBlank() }
                                 ?: context.getString(R.string.error_network_request_failed)
                         )
-                    }
+                    )
                 }
         }
     }
@@ -220,12 +247,7 @@ class MainViewModel @Inject constructor(
         collectJob = viewModelScope.launch {
             repository.getSentenceByIdFlow(sentenceId).collectLatest { sentence ->
                 if (sentence != null) {
-                    _state.update {
-                        it.copy(
-                            sentence = sentence,
-                            isFavorite = sentence.isFavorite
-                        )
-                    }
+                    processIntent(MainIntent.SentenceUpdated(sentence))
                     currentSentenceId = sentence.id
                 }
             }
@@ -246,7 +268,8 @@ class MainViewModel @Inject constructor(
                 if (cached?.id == sentenceId) {
                     widgetCache.updateFavorite(newFavoriteState)
                 }
-                _state.update { it.copy(isFavorite = newFavoriteState) }
+                // 收藏写成功之后才翻转状态 —— 写失败时页面不该显示已收藏
+                processIntent(MainIntent.FavoriteUpdated(newFavoriteState))
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Failed to toggle favorite", e)
                 _sideEffect.emit(MainSideEffect.ShowToast(context.getString(R.string.error_favorite_failed)))
@@ -273,12 +296,10 @@ class MainViewModel @Inject constructor(
     }
 
     private fun refresh() {
-        if (_state.value.isRefreshing) return
-        _state.update { it.copy(isRefreshing = true) }
         loadFromApi()
         viewModelScope.launch {
             delay(1000)
-            _state.update { it.copy(isRefreshing = false) }
+            processIntent(MainIntent.RefreshFinished)
         }
     }
 
@@ -289,28 +310,18 @@ class MainViewModel @Inject constructor(
      * 同一接口，用户永远拿不到新句子。历史为空时回退到拉取今日句。
      */
     private fun shuffle() {
-        if (_state.value.isShuffling) return
-        _state.update { it.copy(isShuffling = true) }
-
         viewModelScope.launch {
             val currentId = _state.value.sentence?.id ?: ""
             val sentence = repository.getRandomSentenceFromHistoryExcluding(currentId)
 
             if (sentence == null) {
                 // 历史为空，退回拉取今日
-                _state.update { it.copy(isShuffling = false) }
+                processIntent(MainIntent.ShuffleExhausted)
                 loadFromApi()
                 return@launch
             }
 
-            _state.update {
-                it.copy(
-                    isShuffling = false,
-                    sentence = sentence,
-                    isFavorite = sentence.isFavorite,
-                    error = null
-                )
-            }
+            processIntent(MainIntent.Shuffled(sentence))
             currentSentenceId = sentence.id
             startSentenceListener(sentence.id)
         }

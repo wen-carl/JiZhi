@@ -273,4 +273,68 @@ class SettingViewModelTest {
         createdAt = createdAt,
         isFavorite = false
     )
+
+    // ==================== 纯归约函数 ====================
+    //
+    // 状态迁移全部集中在 reduce(state, intent) 里 —— 它不碰 IO、
+    // 不依赖协程调度，因此可以脱离 VM 的异步路径直接断言。
+    // 这几条不需要 advanceUntilIdle，也不会因为时序而偶发失败。
+
+    @Test
+    fun `归约函数把读回的设置落到状态上`() {
+        val vm = viewModel()
+
+        val next = vm.reduce(
+            SettingState.initial(),
+            SettingIntent.SettingsLoaded(
+                selectedInterval = 6f,
+                historyKeepCount = 100,
+                themeMode = ThemeMode.DARK,
+                themePalette = PaletteId.QINGHUA,
+                selectedLineBreakMode = 2,
+                backgroundColor = 0x11223344,
+                textColor = 0x55667788,
+                fontOptions = emptyList(),
+                selectedFontId = "kaiti"
+            )
+        )
+
+        assertEquals("更新间隔应被读回", 6f, next.selectedInterval, 0f)
+        assertEquals("保留条数应被读回", 100, next.historyKeepCount)
+        assertEquals(ThemeMode.DARK, next.themeMode)
+        assertEquals(PaletteId.QINGHUA, next.themePalette)
+        assertEquals(2, next.selectedLineBreakMode)
+        assertEquals(0x11223344, next.backgroundColor)
+        assertEquals(0x55667788, next.textColor)
+        assertEquals("kaiti", next.selectedFontId)
+    }
+
+    @Test
+    fun `归约函数在落盘之后才更新间隔并收起面板`() {
+        val vm = viewModel()
+        val before = SettingState.initial().copy(showIntervalSheet = true)
+
+        // 改间隔的意图本身不改状态 —— 写盘成功之后才由内部意图生效
+        assertEquals(
+            "改间隔的意图本身不应改状态",
+            before,
+            vm.reduce(before, SettingIntent.UpdateInterval(6f))
+        )
+
+        val after = vm.reduce(before, SettingIntent.IntervalUpdated(6f))
+        assertEquals("落盘后间隔应更新", 6f, after.selectedInterval, 0f)
+        assertFalse("落盘后选择面板应收起", after.showIntervalSheet)
+    }
+
+    @Test
+    fun `归约函数管理各个弹层的开关`() {
+        val vm = viewModel()
+        val before = SettingState.initial()
+
+        val opened = vm.reduce(before, SettingIntent.ShowThemeModeSheet)
+        assertTrue("亮暗模式面板应打开", opened.showThemeModeSheet)
+
+        val closed = vm.reduce(opened, SettingIntent.HideThemeModeSheet)
+        assertFalse("亮暗模式面板应收起", closed.showThemeModeSheet)
+    }
 }

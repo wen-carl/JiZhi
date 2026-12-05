@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.jizhi.R
 import com.jizhi.core.data.prefs.WidgetCache
+import com.jizhi.core.model.LineBreakMode
 import com.jizhi.testing.FakeWidgetPreferences
 import com.jizhi.core.data.repo.SentenceRepository
 import com.jizhi.testing.FakeSentenceRepository
@@ -186,5 +187,50 @@ class DetailViewModelTest {
 
         assertNull("没有当前诗句时不应产生收藏", vm.state.value.sentence)
         assertFalse(vm.state.value.canToggleFavorite)
+    }
+
+    // ==================== 纯归约函数 ====================
+    //
+    // 状态迁移全部集中在 reduce(state, intent) 里 —— 它不碰 IO、
+    // 不依赖协程调度，因此可以脱离 VM 的异步路径直接断言。
+    // 这三条不需要 advanceUntilIdle，也不会因为时序而偶发失败。
+
+    @Test
+    fun `归约函数把加载成功落到状态上`() {
+        val vm = viewModel(FakeSentenceRepository(listOf(fakeSentence(id = "s1"))))
+        val sentence = fakeSentence(id = "s1")
+
+        val next = vm.reduce(
+            DetailState.initial(),
+            DetailIntent.LoadSucceeded(sentence, canToggleFavorite = true)
+        )
+
+        assertEquals(sentence, next.sentence)
+        assertFalse(next.isLoading)
+        assertNull(next.error)
+        assertTrue(next.canToggleFavorite)
+    }
+
+    @Test
+    fun `归约函数把加载失败落到错误上`() {
+        val vm = viewModel(FakeSentenceRepository())
+
+        val next = vm.reduce(
+            DetailState.initial(),
+            DetailIntent.LoadFailed("出错了")
+        )
+
+        assertEquals("出错了", next.error)
+        assertFalse(next.isLoading)
+        assertNull(next.sentence)
+    }
+
+    @Test
+    fun `归约函数对无副作用的意图保持状态不变`() {
+        val vm = viewModel(FakeSentenceRepository())
+        val before = DetailState.initial().copy(lineBreakMode = LineBreakMode.AUTO_PUNCTUATION)
+
+        assertEquals(before, vm.reduce(before, DetailIntent.ToggleFavorite))
+        assertEquals(before, vm.reduce(before, DetailIntent.NavigateBack))
     }
 }

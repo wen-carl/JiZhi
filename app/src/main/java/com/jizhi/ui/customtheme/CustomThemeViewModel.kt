@@ -2,11 +2,9 @@ package com.jizhi.ui.customtheme
 
 import android.content.Context
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.jizhi.core.model.PaletteId
 import com.jizhi.core.model.PresetPalettes
 import com.jizhi.core.model.ThemeSeeds
-import com.jizhi.ui.theme.ThemeConfig
 import com.jizhi.ui.theme.ThemeManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -14,21 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-/**
- * 自定义主题的状态
- */
-data class CustomThemeState(
-    val seeds: ThemeSeeds = ThemeSeeds.DEFAULT,
-    /** 正在编辑的槽位（选色页用） */
-    val editingSlot: ThemeSlot? = null,
-    /** 实时预览中的颜色 */
-    val previewColor: Int? = null,
-    /** 是否已保存 */
-    val saved: Boolean = false
-)
 
 @HiltViewModel
 class CustomThemeViewModel @Inject constructor(
@@ -41,6 +25,64 @@ class CustomThemeViewModel @Inject constructor(
     init {
         loadCurrentPalette()
     }
+
+    fun processIntent(intent: CustomThemeIntent) {
+        // 1. 纯状态迁移 —— 不碰 IO、不发副作用
+        _state.update { reduce(it, intent) }
+
+        // 2. 副作用
+        when (intent) {
+            is CustomThemeIntent.CurrentPaletteResolved -> Unit
+            is CustomThemeIntent.StartEditing -> applyPreview(_state.value.seeds)
+            is CustomThemeIntent.PreviewColor -> applyPreview(_state.value.seeds)
+            is CustomThemeIntent.Cancel -> ThemeManager.endPreview()
+            is CustomThemeIntent.Save -> saveToThemeManager()
+            // 内部意图只改状态，没有副作用
+            is CustomThemeIntent.Saved -> Unit
+        }
+    }
+
+    /**
+     * 纯状态归约
+     *
+     * 同样的 (state, intent) 永远得到同样的新状态：不读全局配置、不写磁盘、
+     * 不依赖协程调度。因此状态机可以脱离协程直接单测。
+     *
+     * internal 是为了让单测能直接验证每一条迁移。
+     */
+    internal fun reduce(state: CustomThemeState, intent: CustomThemeIntent): CustomThemeState =
+        when (intent) {
+            // 重新载入配色：整体重置 —— 残留的编辑槽位与预览色都要丢掉
+            is CustomThemeIntent.CurrentPaletteResolved -> state.copy(
+                seeds = intent.seeds,
+                editingSlot = null,
+                previewColor = null,
+                saved = false
+            )
+            is CustomThemeIntent.StartEditing -> state.copy(
+                editingSlot = intent.slot,
+                previewColor = state.seeds.colorOf(intent.slot),
+                saved = false
+            )
+            is CustomThemeIntent.PreviewColor -> state.copy(
+                seeds = state.seeds.withColor(intent.slot, intent.color),
+                previewColor = intent.color
+            )
+            // 取消：回滚到已持久化的种子色。注意 saved 不受影响 ——
+            // 它记录的是「有没有保存过」，不是「当前是不是预览态」
+            is CustomThemeIntent.Cancel -> state.copy(
+                seeds = intent.persistedSeeds,
+                editingSlot = null,
+                previewColor = null
+            )
+            // 保存：状态要等主题管理器写完才翻转，由内部意图带回
+            is CustomThemeIntent.Save -> state
+            is CustomThemeIntent.Saved -> state.copy(
+                editingSlot = null,
+                previewColor = null,
+                saved = true
+            )
+        }
 
     /**
      * 载入当前生效的配色作为编辑起点
@@ -58,53 +100,45 @@ class CustomThemeViewModel @Inject constructor(
             current.palette == PaletteId.CUSTOM -> current.customSeeds
             else -> PresetPalettes.seedsOf(current.palette) ?: ThemeSeeds.DEFAULT
         }
-        _state.value = CustomThemeState(seeds = seeds)
+        processIntent(CustomThemeIntent.CurrentPaletteResolved(seeds))
     }
 
     /**
      * 开始编辑某个槽位 —— 实时预览，不落盘
      */
     fun startEditing(slot: ThemeSlot) {
-        _state.update {
-            it.copy(editingSlot = slot, previewColor = it.seeds.colorOf(slot), saved = false)
-        }
-        applyPreview(_state.value.seeds)
+        processIntent(CustomThemeIntent.StartEditing(slot))
     }
 
     /**
      * 预览某个颜色 —— 立即生效，不落盘
      */
     fun previewColor(slot: ThemeSlot, color: Int) {
-        val seeds = _state.value.seeds.withColor(slot, color)
-        _state.update { it.copy(seeds = seeds, previewColor = color) }
-        applyPreview(seeds)
+        processIntent(CustomThemeIntent.PreviewColor(slot, color))
     }
 
     /**
      * 结束预览但未保存 —— 回滚到已持久化的值
      */
     fun cancel() {
-        val persisted = ThemeManager.persisted
-        _state.update {
-            it.copy(
-                seeds = persisted.customSeeds,
-                editingSlot = null,
-                previewColor = null
-            )
-        }
-        ThemeManager.endPreview()
+        processIntent(CustomThemeIntent.Cancel(ThemeManager.persisted.customSeeds))
     }
 
     /**
      * 保存
      */
     fun save() {
+        processIntent(CustomThemeIntent.Save)
+    }
+
+    private fun saveToThemeManager() {
         val config = ThemeManager.current.copy(
             palette = PaletteId.CUSTOM,
             customSeeds = _state.value.seeds
         )
         ThemeManager.persist(context, config)
-        _state.update { it.copy(editingSlot = null, previewColor = null, saved = true) }
+        // 落盘完成之后才把「已保存」反映到状态上
+        processIntent(CustomThemeIntent.Saved)
     }
 
     private fun applyPreview(seeds: ThemeSeeds) {

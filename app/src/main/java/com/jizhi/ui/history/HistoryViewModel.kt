@@ -46,6 +46,10 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun processIntent(intent: HistoryIntent) {
+        // 1. 纯状态迁移 —— 不碰 IO、不发副作用
+        _state.update { reduce(it, intent) }
+
+        // 2. 副作用
         when (intent) {
             is HistoryIntent.LoadHistory -> loadHistory()
             is HistoryIntent.DeleteSentence -> deleteSentence(intent.id)
@@ -54,35 +58,89 @@ class HistoryViewModel @Inject constructor(
             is HistoryIntent.UpdateWidget -> updateWidget(intent.sentence)
             is HistoryIntent.NavigateToDetail -> navigateToDetail(intent.sentenceId)
             is HistoryIntent.NavigateBack -> navigateBack()
-            is HistoryIntent.ShowDeleteDialog -> _state.update { it.copy(showDeleteDialog = intent.sentence) }
-            is HistoryIntent.HideDeleteDialog -> _state.update { it.copy(showDeleteDialog = null) }
-            is HistoryIntent.ShowClearAllDialog -> _state.update { it.copy(showClearAllDialog = true) }
-            is HistoryIntent.HideClearAllDialog -> _state.update { it.copy(showClearAllDialog = false) }
+            // 弹窗开关只是状态迁移，没有副作用
+            is HistoryIntent.ShowDeleteDialog,
+            is HistoryIntent.HideDeleteDialog,
+            is HistoryIntent.ShowClearAllDialog,
+            is HistoryIntent.HideClearAllDialog -> Unit
+            // 内部意图只改状态，没有副作用
+            is HistoryIntent.HistoryLoadStarted,
+            is HistoryIntent.HistoryLoaded,
+            is HistoryIntent.HistoryLoadFailed,
+            is HistoryIntent.HistoryCountLoaded,
+            is HistoryIntent.HistoryDeleted,
+            is HistoryIntent.HistoryCleared,
+            is HistoryIntent.HistoryActionFailed,
+            is HistoryIntent.ErrorCleared,
+            is HistoryIntent.LineBreakModeChanged -> Unit
         }
     }
+
+    /**
+     * 纯状态归约
+     *
+     * 同样的 (state, intent) 永远得到同样的新状态：不读 IO、不发副作用、
+     * 不依赖协程调度。因此状态机可以脱离协程直接单测。
+     *
+     * internal 是为了让单测能直接验证每一条迁移。
+     */
+    internal fun reduce(state: HistoryState, intent: HistoryIntent): HistoryState =
+        when (intent) {
+            // 用户意图：纯状态迁移
+            is HistoryIntent.ShowDeleteDialog -> state.copy(showDeleteDialog = intent.sentence)
+            is HistoryIntent.HideDeleteDialog -> state.copy(showDeleteDialog = null)
+            is HistoryIntent.ShowClearAllDialog -> state.copy(showClearAllDialog = true)
+            is HistoryIntent.HideClearAllDialog -> state.copy(showClearAllDialog = false)
+            // 用户意图：结果要等副作用回来才知道，这里先不改状态
+            is HistoryIntent.LoadHistory -> state
+            is HistoryIntent.DeleteSentence -> state
+            is HistoryIntent.ClearAllHistory -> state
+            is HistoryIntent.ToggleFavorite -> state
+            is HistoryIntent.UpdateWidget -> state
+            is HistoryIntent.NavigateToDetail -> state
+            is HistoryIntent.NavigateBack -> state
+
+            // 内部意图：副作用的结果回灌
+            is HistoryIntent.HistoryLoadStarted -> state.copy(isLoading = true)
+            is HistoryIntent.HistoryLoaded -> state.copy(
+                sentences = intent.sentences,
+                isLoading = false,
+                error = null
+            )
+            is HistoryIntent.HistoryLoadFailed -> state.copy(isLoading = false, error = intent.error)
+            is HistoryIntent.HistoryCountLoaded -> state.copy(totalCount = intent.count)
+            is HistoryIntent.HistoryDeleted -> state.copy(showDeleteDialog = null)
+            is HistoryIntent.HistoryCleared -> state.copy(
+                sentences = emptyList(),
+                totalCount = 0,
+                showClearAllDialog = false
+            )
+            is HistoryIntent.HistoryActionFailed -> state.copy(error = intent.error)
+            is HistoryIntent.ErrorCleared -> state.copy(error = null)
+            is HistoryIntent.LineBreakModeChanged -> state.copy(lineBreakMode = intent.mode)
+        }
 
     private fun observeLineBreakMode() {
         viewModelScope.launch {
             widgetPreferences.getLineBreakModeFlow().collectLatest { mode ->
-                _state.update { it.copy(lineBreakMode = mode) }
+                processIntent(HistoryIntent.LineBreakModeChanged(mode))
             }
         }
     }
 
     private fun loadHistory() {
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true) }
+            processIntent(HistoryIntent.HistoryLoadStarted)
             try {
                 repository.getAllSentences().collectLatest { list ->
-                    _state.update { it.copy(sentences = list, isLoading = false, error = null) }
+                    processIntent(HistoryIntent.HistoryLoaded(list))
                 }
             } catch (e: Exception) {
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        error = context.getString(R.string.error_load_history_failed, e.message.orEmpty())
+                processIntent(
+                    HistoryIntent.HistoryLoadFailed(
+                        context.getString(R.string.error_load_history_failed, e.message.orEmpty())
                     )
-                }
+                )
             }
         }
     }
@@ -91,7 +149,7 @@ class HistoryViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val count = repository.getSentenceCount()
-                _state.update { it.copy(totalCount = count) }
+                processIntent(HistoryIntent.HistoryCountLoaded(count))
             } catch (e: Exception) {
                 Log.w(TAG, "loadCount failed: ${e.message}")
             }
@@ -103,9 +161,14 @@ class HistoryViewModel @Inject constructor(
             try {
                 repository.deleteSentence(id)
                 loadCount()
-                _state.update { it.copy(showDeleteDialog = null) }
+                // 删除成功之后才收起确认弹窗 —— 失败时弹窗要留着让用户重试
+                processIntent(HistoryIntent.HistoryDeleted)
             } catch (e: Exception) {
-                _state.update { it.copy(error = context.getString(R.string.error_delete_failed, e.message.orEmpty())) }
+                processIntent(
+                    HistoryIntent.HistoryActionFailed(
+                        context.getString(R.string.error_delete_failed, e.message.orEmpty())
+                    )
+                )
             }
         }
     }
@@ -114,15 +177,13 @@ class HistoryViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 repository.clearAllHistory()
-                _state.update {
-                    it.copy(
-                        sentences = emptyList(),
-                        totalCount = 0,
-                        showClearAllDialog = false
-                    )
-                }
+                processIntent(HistoryIntent.HistoryCleared)
             } catch (e: Exception) {
-                _state.update { it.copy(error = context.getString(R.string.error_clear_failed, e.message.orEmpty())) }
+                processIntent(
+                    HistoryIntent.HistoryActionFailed(
+                        context.getString(R.string.error_clear_failed, e.message.orEmpty())
+                    )
+                )
             }
         }
     }
@@ -133,7 +194,11 @@ class HistoryViewModel @Inject constructor(
                 repository.updateFavorite(sentence.id, !sentence.isFavorite)
                 loadHistory()
             } catch (e: Exception) {
-                _state.update { it.copy(error = context.getString(R.string.error_operation_failed, e.message.orEmpty())) }
+                processIntent(
+                    HistoryIntent.HistoryActionFailed(
+                        context.getString(R.string.error_operation_failed, e.message.orEmpty())
+                    )
+                )
             }
         }
     }
@@ -175,6 +240,6 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun clearError() {
-        _state.update { it.copy(error = null) }
+        processIntent(HistoryIntent.ErrorCleared)
     }
 }

@@ -188,4 +188,48 @@ class HistoryViewModelTest {
         vm.processIntent(HistoryIntent.HideDeleteDialog)
         assertNull("弹窗关闭后不应再有内容", vm.state.value.showDeleteDialog)
     }
+
+    // ==================== 纯归约函数 ====================
+    //
+    // 状态迁移全部集中在 reduce(state, intent) 里 —— 它不碰 IO、
+    // 不依赖协程调度，因此可以脱离 VM 的异步路径直接断言。
+    // 这几条不需要 advanceUntilIdle，也不会因为时序而偶发失败。
+
+    @Test
+    fun `归约函数把历史列表落到状态上`() {
+        val vm = viewModel(FakeSentenceRepository())
+        val sentences = listOf(fakeSentence(id = "s1"), fakeSentence(id = "s2"))
+
+        val next = vm.reduce(HistoryState.initial(), HistoryIntent.HistoryLoaded(sentences))
+
+        assertEquals("两条历史都应出现", sentences, next.sentences)
+        assertFalse("加载完成后不应再是加载中", next.isLoading)
+        assertNull("加载成功不应有错误", next.error)
+    }
+
+    @Test
+    fun `归约函数把加载失败落到错误上`() {
+        val vm = viewModel(FakeSentenceRepository())
+
+        val next = vm.reduce(HistoryState.initial(), HistoryIntent.HistoryLoadFailed("出错了"))
+
+        assertEquals("出错了", next.error)
+        assertFalse("加载结束后不应再是加载中", next.isLoading)
+    }
+
+    @Test
+    fun `归约函数在删除成功之后才收起确认弹窗`() {
+        val vm = viewModel(FakeSentenceRepository())
+        val before = HistoryState.initial().copy(showDeleteDialog = fakeSentence(id = "s1"))
+
+        // 删除意图本身不改状态 —— 删成功之后才由内部意图收起弹窗
+        assertEquals(
+            "删除意图本身不应改状态",
+            before,
+            vm.reduce(before, HistoryIntent.DeleteSentence("s1"))
+        )
+
+        val after = vm.reduce(before, HistoryIntent.HistoryDeleted)
+        assertNull("删除成功后应收起确认弹窗", after.showDeleteDialog)
+    }
 }

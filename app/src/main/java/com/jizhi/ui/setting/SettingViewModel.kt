@@ -42,6 +42,10 @@ class SettingViewModel @Inject constructor(
     }
 
     fun processIntent(intent: SettingIntent) {
+        // 1. 纯状态迁移 —— 不碰 IO、不发副作用
+        _state.update { reduce(it, intent) }
+
+        // 2. 副作用
         when (intent) {
             is SettingIntent.LoadSettings -> loadSettings()
             is SettingIntent.UpdateInterval -> updateInterval(intent.hours)
@@ -56,45 +60,144 @@ class SettingViewModel @Inject constructor(
             is SettingIntent.AddCustomFont -> addCustomFont(intent.fontPath)
             is SettingIntent.SetLanguage -> setLanguage(intent.language)
             is SettingIntent.NavigateBack -> navigateBack()
-            is SettingIntent.ShowIntervalSheet -> _state.update { it.copy(showIntervalSheet = true) }
-            is SettingIntent.HideIntervalSheet -> _state.update { it.copy(showIntervalSheet = false) }
-            is SettingIntent.ShowKeepCountSheet -> _state.update { it.copy(showKeepCountSheet = true) }
-            is SettingIntent.HideKeepCountSheet -> _state.update { it.copy(showKeepCountSheet = false) }
-            is SettingIntent.ShowThemeModeSheet -> _state.update { it.copy(showThemeModeSheet = true) }
-            is SettingIntent.HideThemeModeSheet -> _state.update { it.copy(showThemeModeSheet = false) }
-            is SettingIntent.ShowThemePaletteSheet -> _state.update { it.copy(showThemePaletteSheet = true) }
-            is SettingIntent.HideThemePaletteSheet -> _state.update { it.copy(showThemePaletteSheet = false) }
-            is SettingIntent.ShowLineBreakSheet -> _state.update { it.copy(showLineBreakSheet = true) }
-            is SettingIntent.HideLineBreakSheet -> _state.update { it.copy(showLineBreakSheet = false) }
-            is SettingIntent.ShowColorSheet -> _state.update { it.copy(showColorSheet = true) }
-            is SettingIntent.HideColorSheet -> _state.update { it.copy(showColorSheet = false) }
-            is SettingIntent.ShowTextColorSheet -> _state.update { it.copy(showTextColorSheet = true) }
-            is SettingIntent.HideTextColorSheet -> _state.update { it.copy(showTextColorSheet = false) }
-            is SettingIntent.ShowCustomColorDialog -> _state.update { it.copy(showCustomColorDialog = true) }
-            is SettingIntent.HideCustomColorDialog -> _state.update { it.copy(showCustomColorDialog = false) }
-            is SettingIntent.ShowCustomTextColorDialog -> _state.update {
-                it.copy(
-                    showCustomTextColorDialog = true
-                )
-            }
-
-            is SettingIntent.HideCustomTextColorDialog -> _state.update {
-                it.copy(
-                    showCustomTextColorDialog = false
-                )
-            }
-
-            is SettingIntent.ShowFontSheet -> _state.update { it.copy(showFontSheet = true) }
-            is SettingIntent.HideFontSheet -> _state.update { it.copy(showFontSheet = false) }
-            is SettingIntent.ShowAddFontDialog -> _state.update { it.copy(showAddFontDialog = true) }
-            is SettingIntent.HideAddFontDialog -> _state.update { it.copy(showAddFontDialog = false) }
+            // 弹层开关只是状态迁移，没有副作用
+            is SettingIntent.ShowIntervalSheet,
+            is SettingIntent.HideIntervalSheet,
+            is SettingIntent.ShowKeepCountSheet,
+            is SettingIntent.HideKeepCountSheet,
+            is SettingIntent.ShowThemeModeSheet,
+            is SettingIntent.HideThemeModeSheet,
+            is SettingIntent.ShowThemePaletteSheet,
+            is SettingIntent.HideThemePaletteSheet,
+            is SettingIntent.ShowLineBreakSheet,
+            is SettingIntent.HideLineBreakSheet,
+            is SettingIntent.ShowColorSheet,
+            is SettingIntent.HideColorSheet,
+            is SettingIntent.ShowTextColorSheet,
+            is SettingIntent.HideTextColorSheet,
+            is SettingIntent.ShowCustomColorDialog,
+            is SettingIntent.HideCustomColorDialog,
+            is SettingIntent.ShowCustomTextColorDialog,
+            is SettingIntent.HideCustomTextColorDialog,
+            is SettingIntent.ShowFontSheet,
+            is SettingIntent.HideFontSheet,
+            is SettingIntent.ShowAddFontDialog,
+            is SettingIntent.HideAddFontDialog -> Unit
+            // 内部意图只改状态，没有副作用
+            is SettingIntent.SettingsLoaded,
+            is SettingIntent.IntervalUpdated,
+            is SettingIntent.KeepCountUpdated,
+            is SettingIntent.ThemeModeUpdated,
+            is SettingIntent.ThemePaletteUpdated,
+            is SettingIntent.LineBreakModeUpdated,
+            is SettingIntent.BackgroundColorUpdated,
+            is SettingIntent.TextColorUpdated,
+            is SettingIntent.FontUpdated,
+            is SettingIntent.CustomFontAdded,
+            is SettingIntent.LanguageChanged -> Unit
         }
     }
 
+    /**
+     * 纯状态归约
+     *
+     * 同样的 (state, intent) 永远得到同样的新状态：不读 IO、不发副作用、
+     * 不依赖协程调度。因此状态机可以脱离协程直接单测。
+     *
+     * internal 是为了让单测能直接验证每一条迁移。
+     */
+    internal fun reduce(state: SettingState, intent: SettingIntent): SettingState =
+        when (intent) {
+            // 用户意图：弹层开关
+            is SettingIntent.ShowIntervalSheet -> state.copy(showIntervalSheet = true)
+            is SettingIntent.HideIntervalSheet -> state.copy(showIntervalSheet = false)
+            is SettingIntent.ShowKeepCountSheet -> state.copy(showKeepCountSheet = true)
+            is SettingIntent.HideKeepCountSheet -> state.copy(showKeepCountSheet = false)
+            is SettingIntent.ShowThemeModeSheet -> state.copy(showThemeModeSheet = true)
+            is SettingIntent.HideThemeModeSheet -> state.copy(showThemeModeSheet = false)
+            is SettingIntent.ShowThemePaletteSheet -> state.copy(showThemePaletteSheet = true)
+            is SettingIntent.HideThemePaletteSheet -> state.copy(showThemePaletteSheet = false)
+            is SettingIntent.ShowLineBreakSheet -> state.copy(showLineBreakSheet = true)
+            is SettingIntent.HideLineBreakSheet -> state.copy(showLineBreakSheet = false)
+            is SettingIntent.ShowColorSheet -> state.copy(showColorSheet = true)
+            is SettingIntent.HideColorSheet -> state.copy(showColorSheet = false)
+            is SettingIntent.ShowTextColorSheet -> state.copy(showTextColorSheet = true)
+            is SettingIntent.HideTextColorSheet -> state.copy(showTextColorSheet = false)
+            is SettingIntent.ShowCustomColorDialog -> state.copy(showCustomColorDialog = true)
+            is SettingIntent.HideCustomColorDialog -> state.copy(showCustomColorDialog = false)
+            is SettingIntent.ShowCustomTextColorDialog -> state.copy(showCustomTextColorDialog = true)
+            is SettingIntent.HideCustomTextColorDialog -> state.copy(showCustomTextColorDialog = false)
+            is SettingIntent.ShowFontSheet -> state.copy(showFontSheet = true)
+            is SettingIntent.HideFontSheet -> state.copy(showFontSheet = false)
+            is SettingIntent.ShowAddFontDialog -> state.copy(showAddFontDialog = true)
+            is SettingIntent.HideAddFontDialog -> state.copy(showAddFontDialog = false)
+            // 用户意图：这些改动都要先落盘，落盘成功之后才反映到状态上，
+            // 所以用户意图本身不改状态，结果由内部意图带回
+            is SettingIntent.LoadSettings -> state
+            is SettingIntent.UpdateInterval -> state
+            is SettingIntent.UpdateHistoryKeepCount -> state
+            is SettingIntent.UpdateThemeMode -> state
+            is SettingIntent.UpdateThemePalette -> state
+            is SettingIntent.UpdateLineBreakMode -> state
+            is SettingIntent.UpdateBackgroundColor -> state
+            is SettingIntent.UpdateTextColor -> state
+            is SettingIntent.UpdateFont -> state
+            is SettingIntent.AddCustomFont -> state
+            is SettingIntent.SetLanguage -> state
+            is SettingIntent.NavigateBack -> state
+
+            // 内部意图：副作用的结果回灌
+            is SettingIntent.SettingsLoaded -> state.copy(
+                selectedInterval = intent.selectedInterval,
+                historyKeepCount = intent.historyKeepCount,
+                themeMode = intent.themeMode,
+                themePalette = intent.themePalette,
+                selectedLineBreakMode = intent.selectedLineBreakMode,
+                backgroundColor = intent.backgroundColor,
+                textColor = intent.textColor,
+                fontOptions = intent.fontOptions,
+                selectedFontId = intent.selectedFontId
+            )
+            is SettingIntent.IntervalUpdated -> state.copy(
+                selectedInterval = intent.hours,
+                showIntervalSheet = false
+            )
+            is SettingIntent.KeepCountUpdated -> state.copy(
+                historyKeepCount = intent.count,
+                showKeepCountSheet = false
+            )
+            is SettingIntent.ThemeModeUpdated -> state.copy(
+                themeMode = intent.mode,
+                showThemeModeSheet = false
+            )
+            is SettingIntent.ThemePaletteUpdated -> state.copy(
+                themePalette = intent.palette,
+                showThemePaletteSheet = false
+            )
+            is SettingIntent.LineBreakModeUpdated -> state.copy(
+                selectedLineBreakMode = intent.mode,
+                showLineBreakSheet = false
+            )
+            is SettingIntent.BackgroundColorUpdated -> state.copy(
+                backgroundColor = intent.color,
+                showColorSheet = false
+            )
+            is SettingIntent.TextColorUpdated -> state.copy(
+                textColor = intent.color,
+                showTextColorSheet = false
+            )
+            is SettingIntent.FontUpdated -> state.copy(
+                selectedFontId = intent.fontId,
+                showFontSheet = false
+            )
+            is SettingIntent.CustomFontAdded -> state.copy(showAddFontDialog = false)
+            is SettingIntent.LanguageChanged -> state.copy(showFontSheet = false)
+        }
+
     private fun loadSettings() {
         viewModelScope.launch {
-            _state.update {
-                it.copy(
+            processIntent(
+                SettingIntent.SettingsLoaded(
                     selectedInterval = widgetPreferences.getUpdateIntervalHours(),
                     historyKeepCount = widgetPreferences.getHistoryKeepCount(),
                     themeMode = ThemeManager.config.value.mode,
@@ -105,7 +208,7 @@ class SettingViewModel @Inject constructor(
                     fontOptions = widgetPreferences.getAllOptions(),
                     selectedFontId = widgetPreferences.getSelectedFontId()
                 )
-            }
+            )
         }
     }
 
@@ -113,7 +216,7 @@ class SettingViewModel @Inject constructor(
         viewModelScope.launch {
             widgetPreferences.saveUpdateIntervalHours(hours)
             SentenceUpdateWorker.scheduleUpdate(context, hours)
-            _state.update { it.copy(selectedInterval = hours, showIntervalSheet = false) }
+            processIntent(SettingIntent.IntervalUpdated(hours))
         }
     }
 
@@ -126,7 +229,7 @@ class SettingViewModel @Inject constructor(
         viewModelScope.launch {
             widgetPreferences.saveHistoryKeepCount(count)
             historyCleaner.clean(count)
-            _state.update { it.copy(historyKeepCount = count, showKeepCountSheet = false) }
+            processIntent(SettingIntent.KeepCountUpdated(count))
         }
     }
 
@@ -138,7 +241,7 @@ class SettingViewModel @Inject constructor(
     private fun updateThemeMode(mode: ThemeMode) {
         val config = ThemeManager.current.copy(mode = mode)
         ThemeManager.persist(context, config)
-        _state.update { it.copy(themeMode = mode, showThemeModeSheet = false) }
+        processIntent(SettingIntent.ThemeModeUpdated(mode))
     }
 
     /**
@@ -149,26 +252,21 @@ class SettingViewModel @Inject constructor(
     private fun updateThemePalette(palette: PaletteId) {
         val config = ThemeManager.current.copy(palette = palette)
         ThemeManager.persist(context, config)
-        _state.update { it.copy(themePalette = palette, showThemePaletteSheet = false) }
+        processIntent(SettingIntent.ThemePaletteUpdated(palette))
     }
 
     private fun updateLineBreakMode(mode: Int) {
         viewModelScope.launch {
             val lineBreakMode = com.jizhi.core.model.LineBreakMode.fromValue(mode)
             widgetPreferences.saveLineBreakMode(lineBreakMode)
-            _state.update { it.copy(selectedLineBreakMode = mode, showLineBreakSheet = false) }
+            processIntent(SettingIntent.LineBreakModeUpdated(mode))
         }
     }
 
     private fun updateBackgroundColor(color: Int) {
         viewModelScope.launch {
             widgetPreferences.saveWidgetBackgroundColor(color)
-            _state.update {
-                it.copy(
-                    backgroundColor = color,
-                    showColorSheet = false
-                )
-            }
+            processIntent(SettingIntent.BackgroundColorUpdated(color))
             refreshWidget()
         }
     }
@@ -176,12 +274,7 @@ class SettingViewModel @Inject constructor(
     private fun updateTextColor(color: Int) {
         viewModelScope.launch {
             widgetPreferences.saveWidgetTextColor(color)
-            _state.update {
-                it.copy(
-                    textColor = color,
-                    showTextColorSheet = false
-                )
-            }
+            processIntent(SettingIntent.TextColorUpdated(color))
             refreshWidget()
         }
     }
@@ -189,19 +282,14 @@ class SettingViewModel @Inject constructor(
     private fun updateFont(fontId: String) {
         viewModelScope.launch {
             widgetPreferences.saveSelectedFontId(fontId)
-            _state.update {
-                it.copy(
-                    selectedFontId = fontId,
-                    showFontSheet = false
-                )
-            }
+            processIntent(SettingIntent.FontUpdated(fontId))
         }
     }
 
     private fun addCustomFont(fontPath: String) {
         viewModelScope.launch {
             widgetPreferences.addCustomFontPath(fontPath)
-            _state.update { it.copy(showAddFontDialog = false) }
+            processIntent(SettingIntent.CustomFontAdded)
             loadSettings()
         }
     }
@@ -209,7 +297,7 @@ class SettingViewModel @Inject constructor(
     private fun setLanguage(language: String) {
         viewModelScope.launch {
             com.jizhi.LocaleManager.setLanguage(context, language)
-            _state.update { it.copy(showFontSheet = false) }
+            processIntent(SettingIntent.LanguageChanged)
             // 语言变了必须重建 Activity，否则只有设置页换了文案
             _sideEffect.emit(SettingSideEffect.RecreateActivity)
         }
