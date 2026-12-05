@@ -4,10 +4,10 @@ import android.content.Context
 import com.jizhi.core.data.db.SentenceDao
 import com.jizhi.core.data.db.toDomain
 import com.jizhi.core.data.db.toEntity
+import com.jizhi.core.data.di.IoDispatcher
 import com.jizhi.core.data.prefs.DataStoreManager
 import com.jizhi.core.data.remote.JinrishiciApiService
 import com.jizhi.core.data.remote.toDomain
-import com.jizhi.core.data.di.IoDispatcher
 import com.jizhi.core.model.Sentence
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -132,5 +132,4 @@ class DefaultSentenceRepository @Inject constructor(
         withContext(ioDispatcher) {
             sentenceDao.updateFavorite(id, isFavorite)
         }
-
 }

@@ -6,8 +6,8 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jizhi.R
-import com.jizhi.core.data.prefs.WidgetPreferences
 import com.jizhi.core.data.prefs.WidgetCache
+import com.jizhi.core.data.prefs.WidgetPreferences
 import com.jizhi.core.data.repo.SentenceRepository
 import com.jizhi.core.model.Sentence
 import com.jizhi.widget.glance.SentenceGlanceWidget
@@ -32,7 +32,7 @@ class HistoryViewModel @Inject constructor(
     private val widgetCache: WidgetCache
 ) : ViewModel() {
 
-    private val TAG = "HistoryViewModel"
+    private val tag = "HistoryViewModel"
     private val _state = MutableStateFlow(HistoryState.initial())
     val state: StateFlow<HistoryState> = _state.asStateFlow()
 
@@ -151,7 +151,7 @@ class HistoryViewModel @Inject constructor(
                 val count = repository.getSentenceCount()
                 processIntent(HistoryIntent.HistoryCountLoaded(count))
             } catch (e: Exception) {
-                Log.w(TAG, "loadCount failed: ${e.message}")
+                Log.w(tag, "loadCount failed: ${e.message}")
             }
         }
     }

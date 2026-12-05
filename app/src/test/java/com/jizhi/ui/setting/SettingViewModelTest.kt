@@ -7,11 +7,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.jizhi.core.data.db.JiZhiDatabase
 import com.jizhi.core.data.db.SentenceEntity
 import com.jizhi.core.data.prefs.DEFAULT_HISTORY_KEEP_COUNT
-import com.jizhi.testing.FakeWidgetPreferences
 import com.jizhi.core.data.repo.HistoryCleaner
 import com.jizhi.core.model.PaletteId
 import com.jizhi.core.model.ThemeMode
 import com.jizhi.core.model.ThemeSeeds
+import com.jizhi.testing.FakeWidgetPreferences
 import com.jizhi.ui.theme.ThemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

@@ -5,8 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jizhi.R
 import com.jizhi.core.data.prefs.WidgetCache
-import com.jizhi.core.data.prefs.toDomain
 import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.prefs.toDomain
 import com.jizhi.core.data.repo.SentenceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext

@@ -88,18 +88,18 @@ private fun copyRows(db: SupportSQLiteDatabase) {
         db.query("SELECT $SHARED_COLUMNS FROM `sentences`").use { cursor ->
             while (cursor.moveToNext()) {
                 insert.clearBindings()
-                insert.bindString(1, cursor.getString(0))   // id
-                insert.bindString(2, cursor.getString(1))   // content
+                insert.bindString(1, cursor.getString(0)) // id
+                insert.bindString(2, cursor.getString(1)) // content
                 insert.bindString(3, encodeLegacyList(cursor.getString(2)))
                 insert.bindString(4, encodeLegacyList(cursor.getString(3)))
-                insert.bindLong(5, cursor.getLong(4))       // popularity
-                insert.bindString(6, cursor.getString(5))   // title
-                insert.bindString(7, cursor.getString(6))   // dynasty
-                insert.bindString(8, cursor.getString(7))   // author
-                insert.bindString(9, cursor.getString(8))   // matchTags
-                insert.bindString(10, cursor.getString(9))  // recommendedReason
+                insert.bindLong(5, cursor.getLong(4)) // popularity
+                insert.bindString(6, cursor.getString(5)) // title
+                insert.bindString(7, cursor.getString(6)) // dynasty
+                insert.bindString(8, cursor.getString(7)) // author
+                insert.bindString(9, cursor.getString(8)) // matchTags
+                insert.bindString(10, cursor.getString(9)) // recommendedReason
                 insert.bindString(11, cursor.getString(10)) // cacheAt
-                insert.bindLong(12, cursor.getLong(11))      // createdAt
+                insert.bindLong(12, cursor.getLong(11)) // createdAt
                 insert.bindLong(13, cursor.getInt(12).toLong()) // isFavorite
                 insert.executeInsert()
             }

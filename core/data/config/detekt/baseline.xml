@@ -1,0 +1,19 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:TonalSchemeBuilder.kt$TonalSchemeBuilder$fun build(seeds: ThemeSeeds, dark: Boolean): PaletteColors</ID>
+    <ID>LongParameterList:DataStoreManager.kt$DataStoreManager$( context: Context, id: String = "", content: String, originContentList: List&lt;String&gt; = emptyList(), translateList: List&lt;String&gt; = emptyList(), title: String = "", dynasty: String = "", author: String = "", isFavorite: Boolean = false )</ID>
+    <ID>LongParameterList:WidgetCache.kt$WidgetCache$( id: String = "", content: String, originContentList: List&lt;String&gt; = emptyList(), translateList: List&lt;String&gt; = emptyList(), title: String = "", dynasty: String = "", author: String = "", isFavorite: Boolean = false )</ID>
+    <ID>SwallowedException:DataStoreManager.kt$DataStoreManager$e: Exception</ID>
+    <ID>SwallowedException:DefaultSentenceRepository.kt$DefaultSentenceRepository$e: Exception</ID>
+    <ID>SwallowedException:DefaultWidgetPreferences.kt$DefaultWidgetPreferences$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DataStoreManager.kt$DataStoreManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DefaultSentenceRepository.kt$DefaultSentenceRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:DefaultWidgetPreferences.kt$DefaultWidgetPreferences$e: Exception</ID>
+    <ID>TooManyFunctions:DataStoreManager.kt$DataStoreManager</ID>
+    <ID>TooManyFunctions:DefaultWidgetPreferences.kt$DefaultWidgetPreferences : WidgetPreferences</ID>
+    <ID>TooManyFunctions:SentenceDao.kt$SentenceDao</ID>
+    <ID>TooManyFunctions:WidgetPreferences.kt$WidgetPreferences</ID>
+  </CurrentIssues>
+</SmellBaseline>

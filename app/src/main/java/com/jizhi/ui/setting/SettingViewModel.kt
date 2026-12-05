@@ -5,6 +5,10 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.repo.HistoryCleaner
+import com.jizhi.core.model.PaletteId
+import com.jizhi.core.model.ThemeMode
+import com.jizhi.ui.theme.ThemeManager
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import com.jizhi.worker.SentenceUpdateWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,11 +22,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import com.jizhi.core.data.repo.HistoryCleaner
-import com.jizhi.ui.theme.ThemeManager
-import com.jizhi.core.model.HistoryKeepCountOptions
-import com.jizhi.core.model.PaletteId
-import com.jizhi.core.model.ThemeMode
 
 @HiltViewModel
 class SettingViewModel @Inject constructor(
@@ -318,5 +317,4 @@ class SettingViewModel @Inject constructor(
             }
         }
     }
-
 }

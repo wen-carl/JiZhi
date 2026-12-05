@@ -8,6 +8,10 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.jizhi.ui.customtheme.ColorPickerScreen
+import com.jizhi.ui.customtheme.CustomThemeScreen
+import com.jizhi.ui.customtheme.CustomThemeViewModel
+import com.jizhi.ui.customtheme.ThemeSlot
 import com.jizhi.ui.detail.DetailScreen
 import com.jizhi.ui.detail.DetailViewModel
 import com.jizhi.ui.history.HistoryScreen
@@ -16,10 +20,6 @@ import com.jizhi.ui.main.MainScreen
 import com.jizhi.ui.main.MainViewModel
 import com.jizhi.ui.setting.SettingScreen
 import com.jizhi.ui.setting.SettingViewModel
-import com.jizhi.ui.customtheme.ThemeSlot
-import com.jizhi.ui.customtheme.CustomThemeViewModel
-import com.jizhi.ui.customtheme.CustomThemeScreen
-import com.jizhi.ui.customtheme.ColorPickerScreen
 
 @Composable
 fun JiZhiNavGraph(

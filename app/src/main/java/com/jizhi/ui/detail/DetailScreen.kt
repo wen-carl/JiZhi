@@ -1,7 +1,8 @@
 package com.jizhi.ui.detail
 
-import androidx.compose.animation.animateColorAsState
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -46,22 +49,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.jizhi.ui.theme.LocalAppFontFamily
-import com.jizhi.ui.dynastyAuthorLabel
-import com.jizhi.ui.sentenceTitleLabel
-import com.jizhi.core.model.HighlightedSegment
-import com.jizhi.core.model.TextHighlighter
-import com.jizhi.core.model.LineBreakMode
+import com.jizhi.R
 import com.jizhi.core.model.CiTitlesLoader
+import com.jizhi.core.model.HighlightedSegment
+import com.jizhi.core.model.LineBreakMode
 import com.jizhi.core.model.PoemType
 import com.jizhi.core.model.PoemTypeDetector
 import com.jizhi.core.model.Sentence
+import com.jizhi.core.model.TextHighlighter
+import com.jizhi.ui.dynastyAuthorLabel
+import com.jizhi.ui.sentenceTitleLabel
+import com.jizhi.ui.theme.LocalAppFontFamily
 import kotlinx.coroutines.flow.collectLatest
-import com.jizhi.core.model.LineFormatter
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.ui.res.stringResource
-import com.jizhi.R
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -106,16 +105,27 @@ fun DetailScreen(
                     if (state.canToggleFavorite && state.sentence != null) {
                         val s = state.sentence!!
                         val heartColor by animateColorAsState(
-                            targetValue = if (s.isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                            targetValue = if (s.isFavorite) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
                             label = "heartColor"
                         )
                         IconButton(onClick = { viewModel.processIntent(DetailIntent.ToggleFavorite) }) {
                             Icon(
-                                imageVector = if (s.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                imageVector = if (s.isFavorite) {
+                                    Icons.Default.Favorite
+                                } else {
+                                    Icons.Default.FavoriteBorder
+                                },
                                 contentDescription = stringResource(
-                                if (s.isFavorite) R.string.favorite_remove
-                                else R.string.content_description_favorite
-                            ),
+                                    if (s.isFavorite) {
+                                        R.string.favorite_remove
+                                    } else {
+                                        R.string.content_description_favorite
+                                    }
+                                ),
                                 tint = heartColor
                             )
                         }
@@ -171,7 +181,6 @@ private fun DetailContent(
     lineBreakMode: LineBreakMode,
     modifier: Modifier = Modifier
 ) {
-
     val poemTypeDetector = remember { PoemTypeDetector(CiTitlesLoader.loadDefault()) }
 
     val poemType = remember(sentence.title, sentence.content) {

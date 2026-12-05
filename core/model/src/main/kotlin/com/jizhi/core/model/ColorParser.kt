@@ -1,5 +1,7 @@
 package com.jizhi.core.model
 
+import java.util.Locale
+
 /**
  * 颜色值解析
  *
@@ -37,7 +39,7 @@ object ColorParser {
      * 格式化为 `#AARRGGBB`
      */
     fun format(color: Int): String =
-        String.format("#%08X", color)
+        String.format(Locale.ROOT, "#%08X", color)
 
     /** 是否为十六进制数字字符 */
     private fun isHexDigit(ch: Char): Boolean =

@@ -34,5 +34,4 @@ object RepositoryModule {
     ): SentenceRepository {
         return DefaultSentenceRepository(context, sentenceDao, apiService, ioDispatcher)
     }
-
 }

@@ -1,8 +1,8 @@
 package com.jizhi.ui.setting
 
 import android.content.Context
-import android.os.Build
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -33,15 +33,16 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -59,26 +61,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.LanguageConstants
 import com.jizhi.LocaleManager
 import com.jizhi.R
-import com.jizhi.ui.findActivity
-import com.jizhi.core.model.ThemeMode
-import com.jizhi.core.model.PaletteId
-import com.jizhi.core.model.ColorParser
 import com.jizhi.core.model.BackgroundColorOption
+import com.jizhi.core.model.ColorParser
 import com.jizhi.core.model.FontOption
+import com.jizhi.core.model.HistoryKeepCountOptions
+import com.jizhi.core.model.LineBreakMode
+import com.jizhi.core.model.PaletteId
+import com.jizhi.core.model.ThemeMode
 import com.jizhi.core.model.UpdateIntervalOptions
 import com.jizhi.core.model.WidgetColors
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
-import com.jizhi.core.model.HistoryKeepCountOptions
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.graphics.Color
+import com.jizhi.ui.findActivity
+import com.jizhi.ui.theme.description
+import com.jizhi.ui.theme.keepCountLabel
 import com.jizhi.ui.theme.label
 import com.jizhi.ui.theme.toFontLabel
-import com.jizhi.ui.theme.description
-import com.jizhi.core.model.LineBreakMode
 import com.jizhi.ui.theme.updateIntervalLabel
-import com.jizhi.ui.theme.keepCountLabel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1074,4 +1073,3 @@ private fun copyFontToPrivateDir(context: Context, uri: Uri): String? {
         null
     }
 }
-

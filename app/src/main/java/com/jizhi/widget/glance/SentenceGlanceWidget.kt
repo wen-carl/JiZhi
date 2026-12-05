@@ -30,13 +30,13 @@ import androidx.glance.unit.ColorProvider
 import com.jizhi.Constants
 import com.jizhi.LocaleManager
 import com.jizhi.R
+import com.jizhi.core.data.prefs.DataStoreManager
+import com.jizhi.core.data.prefs.DefaultWidgetPreferences
 import com.jizhi.core.model.LineBreakMode
 import com.jizhi.core.model.LineFormatter
-import com.jizhi.core.data.prefs.DefaultWidgetPreferences
-import com.jizhi.core.data.prefs.DataStoreManager
+import com.jizhi.ui.SentenceText
 import com.jizhi.ui.main.DefaultSentences
 import com.jizhi.ui.main.MainActivity
-import com.jizhi.ui.SentenceText
 
 class SentenceGlanceWidget : GlanceAppWidget() {
 

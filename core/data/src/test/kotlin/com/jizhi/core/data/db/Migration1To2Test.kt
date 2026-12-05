@@ -163,7 +163,7 @@ class Migration1To2Test {
                 "s1",
                 "春眠不觉晓",
                 "春眠不觉晓|||处处闻啼鸟", // v1 的 ||| 分隔格式
-                "",                       // v1 的空列表也是空串
+                "", // v1 的空列表也是空串
                 100,
                 "春晓",
                 "唐",
@@ -172,8 +172,8 @@ class Migration1To2Test {
                 "清晨",
                 "2026-01-01",
                 CREATED_AT,
-                1,   // isFavorite
-                0    // isFromWidget
+                1, // isFavorite
+                0 // isFromWidget
             )
         )
     }

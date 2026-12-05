@@ -10,12 +10,12 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class SentenceResponse(
-    val status: String,                    // 响应状态
-    val data: SentenceData? = null,        // 诗句数据
-    val token: String = "",                // 用户令牌
-    val ipAddress: String = "",            // IP 地址
-    val errCode: Int? = null,              // 错误码
-    val errMessage: String? = null         // 错误信息
+    val status: String, // 响应状态
+    val data: SentenceData? = null, // 诗句数据
+    val token: String = "", // 用户令牌
+    val ipAddress: String = "", // IP 地址
+    val errCode: Int? = null, // 错误码
+    val errMessage: String? = null // 错误信息
 )
 
 /**
@@ -23,13 +23,13 @@ data class SentenceResponse(
  */
 @Serializable
 data class SentenceData(
-    val id: String,                        // 诗句 ID
-    val content: String,                   // 短句
-    val popularity: Int = 0,               // 流行度
-    val origin: SentenceOrigin? = null,    // 原始诗词信息
-    val matchTags: List<String>? = null,   // 匹配标签
-    val recommendedReason: String = "",    // 推荐理由
-    val cacheAt: String = ""               // 缓存时间
+    val id: String, // 诗句 ID
+    val content: String, // 短句
+    val popularity: Int = 0, // 流行度
+    val origin: SentenceOrigin? = null, // 原始诗词信息
+    val matchTags: List<String>? = null, // 匹配标签
+    val recommendedReason: String = "", // 推荐理由
+    val cacheAt: String = "" // 缓存时间
 )
 
 /**
@@ -37,11 +37,11 @@ data class SentenceData(
  */
 @Serializable
 data class SentenceOrigin(
-    val title: String = "",                // 标题
-    val dynasty: String = "",              // 朝代
-    val author: String = "",               // 作者
-    val content: List<String>? = null,     // 全文
-    val translate: List<String>? = null    // 翻译
+    val title: String = "", // 标题
+    val dynasty: String = "", // 朝代
+    val author: String = "", // 作者
+    val content: List<String>? = null, // 全文
+    val translate: List<String>? = null // 翻译
 )
 
 /**
@@ -49,8 +49,8 @@ data class SentenceOrigin(
  */
 @Serializable
 data class TokenResponse(
-    val status: String,                    // 响应状态
-    val data: String = ""                  // Token 字符串
+    val status: String, // 响应状态
+    val data: String = "" // Token 字符串
 )
 
 /**

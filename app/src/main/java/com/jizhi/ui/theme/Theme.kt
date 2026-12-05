@@ -13,7 +13,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
@@ -102,8 +101,11 @@ private fun resolveColorScheme(
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     if (useDynamic) {
-        return if (dark) dynamicDarkColorScheme(localeContext)
-        else dynamicLightColorScheme(localeContext)
+        return if (dark) {
+            dynamicDarkColorScheme(localeContext)
+        } else {
+            dynamicLightColorScheme(localeContext)
+        }
     }
 
     val seeds = PresetPalettes.seedsOf(themeConfig.palette)

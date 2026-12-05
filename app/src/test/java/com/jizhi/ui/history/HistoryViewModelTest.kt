@@ -4,12 +4,11 @@ import android.content.Context
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.jizhi.core.data.prefs.WidgetCache
-import com.jizhi.testing.FakeWidgetPreferences
 import com.jizhi.core.data.repo.SentenceRepository
 import com.jizhi.testing.FakeSentenceRepository
+import com.jizhi.testing.FakeWidgetPreferences
 import com.jizhi.testing.fakeSentence
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle

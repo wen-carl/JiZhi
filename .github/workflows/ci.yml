@@ -46,6 +46,12 @@ jobs:
     - name: 执行 Lint 检查
       run: ./gradlew lintDebug --stacktrace
 
+    # 6.5 静态检查（detekt）
+    #     存量欠账在各模块的 config/detekt/baseline.xml 里逐条记着，
+    #     这里只阻断新增问题 —— 新写的代码不该再欠账。
+    - name: 静态检查
+      run: ./gradlew detekt --stacktrace
+
     # 6.5 构建 Release 包
     #     R8 混淆、资源收缩、release 打包链路此前从未在 CI 中验证过，
     #     意味着一次发版可能在 CI 全绿的假象下仍然构建失败。

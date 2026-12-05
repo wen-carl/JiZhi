@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,10 +36,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,27 +55,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.R
-import com.jizhi.ui.theme.LocalAppFontFamily
-import com.jizhi.ui.dynastyAuthorLabel
-import com.jizhi.ui.sentenceTitleLabel
 import com.jizhi.core.model.LineBreakMode
 import com.jizhi.core.model.LineFormatter
 import com.jizhi.core.model.Sentence
+import com.jizhi.ui.dynastyAuthorLabel
+import com.jizhi.ui.sentenceTitleLabel
+import com.jizhi.ui.theme.LocalAppFontFamily
 import kotlinx.coroutines.flow.collectLatest
 import java.util.Date
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.OutlinedIconButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -335,9 +334,13 @@ fun SentenceCard(
     )
 
     val heartColor by animateColorAsState(
-        targetValue = if (sentence.isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant.copy(
-            alpha = 0.5f
-        ),
+        targetValue = if (sentence.isFavorite) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                alpha = 0.5f
+            )
+        },
         label = "cardHeartColor"
     )
 
@@ -444,7 +447,11 @@ fun SentenceCard(
                 ) {
                     Icon(
                         imageVector = if (sentence.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = if (sentence.isFavorite) stringResource(R.string.favorite_already) else stringResource(R.string.favorite_add),
+                        contentDescription = if (sentence.isFavorite) {
+                            stringResource(R.string.favorite_already)
+                        } else {
+                            stringResource(R.string.favorite_add)
+                        },
                         tint = heartColor,
                         modifier = Modifier
                             .size(18.dp)

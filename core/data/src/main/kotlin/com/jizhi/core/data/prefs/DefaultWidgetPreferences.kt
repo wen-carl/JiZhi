@@ -106,7 +106,6 @@ class DefaultWidgetPreferences @Inject constructor(
             DataStoreManager.getCustomFontPathsFlow(context)
         ) { fontId, paths ->
             val all = FontOptions.systemFonts + paths.mapIndexed { index, path ->
-                val fileName = path.substringAfterLast("/").substringBeforeLast(".")
                 FontOption(
                     id = "custom_$index",
                     fontFamily = path,

@@ -66,7 +66,9 @@ class CiTitlesResourceTest {
             洞仙歌 浪淘沙 浪淘沙令 潇湘夜雨 琐窗寒 瑞鹤仙 瑞龙吟 石州慢 破阵乐
             祝英台近 解语花 调笑令 迷神引 醉蓬莱 采茶歌 采莲令 采莲子 金盏子
             隔浦莲近拍 雨中慢 雨中花 霜天晓角
-        """.split(Regex("\\s+")).filter { it.isNotBlank() }
+        """.split(Regex("\\s+")).filter {
+            it.isNotBlank()
+        }
 
         /** 词牌数量基线 */
         private const val BASELINE_SIZE = 1237

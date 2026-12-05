@@ -1,0 +1,90 @@
+# detekt 规则调整
+#
+# 基线是 detekt 自带的默认规则集（buildUponDefaultConfig = true），
+# 这里只写与默认值不同的地方 —— 只写差异，不整份复制默认配置，
+# 否则 detekt 升级时默认规则的变化会被这里悄悄挡掉。
+#
+# 原则：宁可让「会真报出问题」的规则开着并把问题改掉，
+# 也不要把规则关掉当作眼不见为净。
+
+build:
+  maxIssues: 0
+
+# ---- 复杂度类 ----
+complexity:
+  LongParameterList:
+    # 本项目 ViewModel 的构造参数普遍在 5~6 个（仓库、偏好、缓存、Context 等），
+    # 这不是设计缺陷，是分层清晰后的自然结果
+    active: true
+    functionThreshold: 8
+    constructorThreshold: 10
+  LongMethod:
+    active: true
+    threshold: 80
+  TooManyFunctions:
+    active: true
+    thresholdInFiles: 20
+    thresholdInClasses: 20
+    thresholdInObjects: 20
+    thresholdInEnums: 12
+    ignoreDeprecated: true
+    ignorePrivate: true
+
+# ---- 异常处理 ----
+exceptions:
+  # 通用的 Exception 捕获确实存在（15 处），但多数是有意的兜底；
+  # 改为 warning，由人判断，不阻断构建
+  TooGenericExceptionCaught:
+    active: true
+    severity: warning
+  SwallowedException:
+    active: true
+    severity: warning
+  InstanceOfCheckForException:
+    active: false
+
+# ---- 潜在缺陷类 ----
+potential-bugs:
+  # 未使用的 !!（7 处）在 Compose 里常见，关掉
+  UnsafeCallOnNullableType:
+    active: false
+
+# ---- 风格类 ----
+style:
+  MagicNumber:
+    active: false
+  ReturnCount:
+    active: false
+  ForbiddenComment:
+    active: true
+    comments:
+      - 'FIXME:'
+      - 'STOPSHIP:'
+  UnusedPrivateMember:
+    active: true
+    severity: warning
+
+# ---- 命名 ----
+naming:
+  FunctionNaming:
+    active: true
+    # 测试里用中文反引号命名（`加载失败时状态带错误文案`），这是有意为之
+    ignoreAnnotated: ['Composable', 'Test']
+
+# ---- ktlint 格式规则（detekt-formatting）----
+formatting:
+  # import 顺序：项目里 AndroidX 在前、项目自身在后、java/javax 最后
+  ImportOrdering:
+    active: true
+    layout: '*,java.**,javax.**,kotlin.**,^'
+  NoUnusedImports:
+    active: true
+  UnnecessaryParentheses:
+    active: false
+  ArgumentListWrapping:
+    active: false
+  ParameterListWrapping:
+    active: false
+  MaximumLineLength:
+    active: true
+    maxLineLength: 120

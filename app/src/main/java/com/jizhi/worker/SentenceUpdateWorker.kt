@@ -18,10 +18,12 @@ import com.jizhi.core.data.db.SentenceDao
 import com.jizhi.core.data.db.toDomain
 import com.jizhi.core.data.db.toEntity
 import com.jizhi.core.data.di.IoDispatcher
-import com.jizhi.core.data.remote.JinrishiciApiService
 import com.jizhi.core.data.prefs.WidgetCache
+import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.remote.JinrishiciApiService
 import com.jizhi.core.data.remote.SentenceData
 import com.jizhi.core.data.remote.toDomain
+import com.jizhi.core.data.repo.HistoryCleaner
 import com.jizhi.core.model.Sentence
 import com.jizhi.core.model.UpdateIntervalOptions
 import com.jizhi.widget.glance.SentenceGlanceWidget
@@ -30,8 +32,6 @@ import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
-import com.jizhi.core.data.prefs.WidgetPreferences
-import com.jizhi.core.data.repo.HistoryCleaner
 
 @HiltWorker
 class SentenceUpdateWorker @AssistedInject constructor(
