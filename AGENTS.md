@@ -243,13 +243,9 @@ UI 测试覆盖：主屏加载/换一句/刷新/收藏、详情页标题与高�
 
 ## 已知问题
 
-1. **AGP 9 / Gradle 9 迁移未做**：AGP 9 强制启用内建 Kotlin，外部 `kotlin-android`
-   插件会因 `BaseExtension` 强转失败；需切到 `android.builtInKotlin=true` 并调整
-   KSP / Hilt / Compose 插件。详见 `docs/superpowers/specs/2026-12-03-jizhi-refactor-design.md`
-   的「AGP 9 迁移的实测结论」。
-2. **Glance 不支持自定义字体**：小组件只能用系统字族
-3. **词牌名列表需持续补充**：见 `core/model/AGENTS.md` 的验收锚点
-4. **API 稳定性**：依赖第三方 API（按日固定返回一句）
+1. **Glance 不支持自定义字体**：小组件只能用系统字族
+2. **词牌名列表需持续补充**：见 `core/model/AGENTS.md` 的验收锚点
+3. **API 稳定性**：依赖第三方 API（按日固定返回一句）
 
 ## 关键规则
 

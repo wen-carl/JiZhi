@@ -1,9 +1,9 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.time.Instant
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -77,12 +77,14 @@ val versionCodeProvider = provider {
 
 android {
     namespace = "com.jizhi"
-    compileSdk = 36
+    compileSdk = 37
+    // API 37 的小版本：Compose 1.13.1 起要求 compileSdk 37.1+
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.jizhi"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         versionCode = versionCodeProvider.get().toInt()
         versionName = versionNameProvider.get()
 
@@ -126,9 +128,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -154,8 +153,21 @@ android {
     }
     sourceSets {
         // 单元测试与 instrumented 测试共享测试夹具（假数据源等）
-        getByName("test").java.srcDir("src/sharedTest/java")
-        getByName("androidTest").java.srcDir("src/sharedTest/java")
+        // AGP 9 自带 Kotlin 支持后，Kotlin 源目录要与 java 源目录分开声明
+        getByName("test").apply {
+            java.srcDir("src/sharedTest/java")
+            kotlin.srcDir("src/sharedTest/java")
+        }
+        getByName("androidTest").apply {
+            java.srcDir("src/sharedTest/java")
+            kotlin.srcDir("src/sharedTest/java")
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
@@ -187,6 +199,7 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
     implementation(libs.hilt.navigation.compose)
+    implementation(libs.navigation.compose)
     implementation(libs.hilt.work)
     ksp(libs.hilt.compiler)
 
@@ -248,9 +261,15 @@ afterEvaluate {
 // 规则：JiZhi-$versionName-$versionCode-$buildType.apk
 // 不用括号：括号在 GitHub Release 资产的下载 URL 中需要转义，
 // 部分下载器因此拿不到文件。
-android.applicationVariants.configureEach {
-    outputs.configureEach {
-        val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
-        output.outputFileName = "JiZhi-${versionName}-${versionCode}-${buildType.name}.apk"
+//
+// AGP 9 移除了 android.applicationVariants，改用 androidComponents 的
+// onVariants 回调 —— 每个 variant 的输出在这里命名。
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.outputs.forEach { output ->
+            output.outputFileName =
+                "JiZhi-${versionNameProvider.get()}-${versionCodeProvider.get()}-" +
+                    "${variant.buildType ?: "release"}.apk"
+        }
     }
 }

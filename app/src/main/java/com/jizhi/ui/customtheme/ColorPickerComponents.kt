@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +43,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 import com.jizhi.R
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.text.style.TextAlign
@@ -244,13 +246,19 @@ private fun SliderRow(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        // Material3 1.5 起 Slider 改为状态式 API —— 值由 SliderState 持有，
+        // 外部通过 onValueChange 回传。
+        val sliderState = rememberSliderState(value = value, trackRange = valueRange)
+        LaunchedEffect(value) {
+            // 外部值变化时同步回滑块（拖动过程中二者本就一致，这里是兜底）
+            if (sliderState.value != value) sliderState.value = value
+        }
         Slider(
-            value = value,
+            state = sliderState,
             onValueChange = onValueChange,
-            valueRange = valueRange,
-            track = { sliderState ->
+            track = { trackState ->
                 SliderDefaults.Track(
-                    sliderState = sliderState,
+                    sliderState = trackState,
                     colors = SliderDefaults.colors(
                         activeTrackColor = Color.Transparent,
                         inactiveTrackColor = Color.Transparent
@@ -382,13 +390,17 @@ private fun ChannelSlider(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.width(20.dp)
         )
+        // Material3 1.5 起 Slider 改为状态式 API
+        val sliderState = rememberSliderState(value = value, trackRange = 0f..255f)
+        LaunchedEffect(value) {
+            if (sliderState.value != value) sliderState.value = value
+        }
         Slider(
-            value = value,
+            state = sliderState,
             onValueChange = onValueChange,
-            valueRange = 0f..255f,
-            track = { sliderState ->
+            track = { trackState ->
                 SliderDefaults.Track(
-                    sliderState = sliderState,
+                    sliderState = trackState,
                     colors = SliderDefaults.colors(
                         activeTrackColor = Color.Transparent,
                         inactiveTrackColor = Color.Transparent
