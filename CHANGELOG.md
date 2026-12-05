@@ -2,6 +2,107 @@
 
 所有变更按照时间倒序排列。
 
+> **版本号说明**：发布流程（`release.yml`）以 git tag 为准，格式固定为 `XX.YY.ZZ`，
+> 每次发版自动递增第三位。历史条目中的 `v1.x.x` 是旧的内部编号，与实际 tag 不对应 ——
+> 仓库中实际存在的 tag 只有 `v0.0.1`（2026-02-02）与 `00.00.01`（2026-04-02）。
+
+## [Unreleased] — v2 重构（2026-12-03 ~ 2026-12-05）
+
+本次是一次**不兼容旧用户数据格式**的大版本重构：拆分为三模块分层架构，
+重写主题与取色系统，全面收口本地化，并把质量门禁补齐。
+
+### 架构重构
+
+- **拆分 `core:model` 模块**（纯 Kotlin/JVM，零 Android 依赖）
+  - 抽出领域模型 `Sentence`、诗/词判定、换行规则、短句高亮、颜色解析与全部选项表
+  - 依赖方向单向：`app → core:data → core:model`
+- **拆分 `core:data` 模块**（Android Library）
+  - `db/`（Room）、`prefs/`（DataStore）、`remote/`（Retrofit）、`repo/`、`theme/`、`di/`
+  - 领域模型 ↔ Room 实体 ↔ 网络 DTO 的映射全部收口在这一层，UI 层只认 `Sentence`
+- **五个 ViewModel 改为纯归约状态机**
+  - `MainViewModel` / `DetailViewModel` / `HistoryViewModel` / `SettingViewModel` / `CustomThemeViewModel`
+  - 意图分「用户意图」与「内部意图（副作用结果回灌）」两类，状态迁移全部落在一个纯函数 `reduce(state, intent)` 里
+  - 状态机不依赖协程与 IO，可脱离 Android 运行时直接单测
+- **JSON 解析迁移到 kotlinx.serialization**，弃用 Gson
+
+### 缺陷修复
+
+- **修复 Room 破坏式迁移**：`fallbackToDestructiveMigration()` 一把重建数据库，
+  等于让所有 v1 用户升级时丢掉收藏与历史。改为显式 `MIGRATION_1_2`：
+  逐行搬运并把旧的 `|||` 分隔串转成 JSON 数组，保住 `isFavorite` 与 `createdAt`
+- **修复收藏被静默抹除**：`insert` 是 REPLACE 语义，拉取今日句与定时更新都会先删旧行。
+  现在写库前先取旧行，把收藏标记与原 `createdAt` 带过来
+- **修复历史裁剪误删收藏**：`deleteOldData` 的 SQL 增加 `isFavorite = 0` 条件
+- **修复 `deleteOldData` 从未被调用**：新增 `HistoryCleaner`，按用户设置的保留条数裁剪
+- **修复「换一句」可能连续给出同一句**：改用 `getRandomSentenceExcluding(id)`，历史仅一条时回落自身
+- **修复详情页高亮失效**：短句高亮改为先在整行定位、再切分片段（`TextHighlighter`）
+- **修复状态栏突兀**：不再用主题色填充状态栏，只切换图标明暗（配合 edge-to-edge）
+- **修复路由参数未转义**：`NavRoutes` 的参数一律经 `Uri.encode` / `Uri.decode` 处理，
+  id 含斜杠、空格或 `&` 时不再拼出错误路由
+
+### 新增功能
+
+#### 主题与配色
+
+- **亮暗模式**：跟随系统 / 始终浅色 / 始终深色
+- **跟随壁纸**：Material You 动态取色（Android 12+，更低版本回落到派生配色）
+- **六套中国传统色预设**：青花瓷、胭脂、朱砂、竹青、敦煌、秋香
+- **自定义主题**：四个种子色槽位（主色 / 次色 / 第三色 / 背景），
+  其余 36 个 ColorScheme 角色由 Material HCT 算法自动派生，亮暗两套一次配置同时成立
+- **取色器**：色盘（12 个 Material 基础色相 × 4 个明度档 = 48 色，加 34 个带名称的传统色）、HSV 取色器、
+  RGB 编辑器、十六进制输入
+- **实时预览**：选色过程中全 App 即时重绘；未保存离开即回滚到已持久化的值
+- **滑块可读性**：取色器滑块加数值标签与渐变轨道
+
+#### 其它
+
+- **自定义字体**：支持导入 ttf/otf（复制到应用私有目录），仅作用于 App 内
+- **小组件默认句**：缓存为空时显示内置默认句，而不是空白
+
+### 国际化
+
+- **消除界面硬编码中文**：全部文案下沉到 `strings.xml`（中英各 222 条）
+- **缺失信息兜底统一**：标题/朝代/作者缺失时以空串落库，渲染时由 `SentenceText` 补本地化兜底
+- **传统色名本地化**：34 个传统色的显示名按当前语言解析
+- **语言切换生效**：改用 `attachBaseContext` + Activity 重建路径
+  （`AppCompatDelegate.setApplicationLocales` 在非 AppCompat 主题下从不生效）
+
+### 质量保障
+
+- **接入 detekt 静态检查**：以默认规则集为底 + `config/detekt/detekt.yml` 调整，
+  存量欠账记入各模块 baseline（app 27 条、core:data 13 条、core:model 2 条），**只阻断新增问题**
+- **接入 Roborazzi 视觉回归**：取色器的色盘 / HSV 取色器 / RGB 编辑器
+  在亮暗两套主题下共 6 张基线图，存于 `app/src/test/screenshots/`
+  （基线图是「期望值」而非构建中间产物，必须随代码入库）
+- **补齐 ViewModel 单元测试**：抽出 `WidgetPreferences` 接口后，
+  五个 ViewModel 的状态迁移全部有用例覆盖
+- **Room 迁移测试**：Robolectric 在 JVM 上验证 v1 → v2 迁移
+
+### 构建基建
+
+- **升级到 AGP 9.4.1**，一次性拉齐到 2026 年末的依赖矩阵
+  （Kotlin 2.4.21 / Gradle 9.9.3 / compileSdk 37 / Compose BOM 2026.12.00 / Hilt 2.61 /
+  Room 2.8.5 / Retrofit 2.12.0 / WorkManager 2.12.0 / Navigation 2.10.2）
+- **修复签名配置**：签名信息统一从根目录 `keystore.properties` 读取（该文件不入库）；
+  Debug 构建始终使用 AGP 默认 debug 签名，避免缺少 keystore 时连 debug 包也装不上
+- **修复 Release 流水线**：APK 产物名随版本号变化，改为通配符定位并断言恰好命中一个产物
+- **CI 增加 Release 构建**：R8 混淆与 release 打包链路此前从未在 CI 中验证过
+- **CI 增加 UI 测试**：无头模拟器上跑 `connectedDebugAndroidTest`
+- **CI 增加 detekt 与视觉回归** 门禁
+- **关闭 KSP 增量处理**：Gradle 9 + KSP 2.3 下会出现
+  "Number of loaded files in snapshots differs"，表现为 `connectedAndroidTest` 偶发构建失败
+
+### 测试规模
+
+| 层次 | 数量 |
+|------|------|
+| `core:model` 单元测试 | 75 |
+| `core:data` 单元测试 | 22 |
+| `app` 单元测试 | 50 |
+| Compose UI 测试 | 15 |
+
+---
+
 ## [v1.1.1] - 2026-04-03
 
 ### Bug 修复
@@ -150,7 +251,7 @@
 ### 依赖版本
 
 | 库 | 版本 |
-|---|------|
+|---|---|
 | Kotlin | 2.0.21 |
 | AGP | 8.7.2 |
 | Gradle | 8.9 |
@@ -218,7 +319,7 @@
 ### 依赖版本
 
 | 库 | 版本 |
-|---|------|
+|---|---|
 | Kotlin | 2.0.21 |
 | Compose BOM | 2024.06.00 |
 | Hilt | 2.51.1 |

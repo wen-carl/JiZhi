@@ -15,95 +15,146 @@
 
 ### 核心功能
 - **每日诗词**：每日自动获取并展示精选诗词名句
-- **换一句**：从本地历史中随机翻阅，离线也能看
+- **换一句**：从本地历史中随机翻阅（不会连续给出同一句），离线也能看
 - **刷新**：重新拉取服务端今日推荐
-- **历史记录**：自动保存浏览过的诗词，支持查看、删除与收藏
+- **历史记录**：自动保存浏览过的诗词，支持查看、单条删除、清空与收藏
 - **诗词详情**：展示完整诗词、作者、朝代、推荐理由与标签
 - **翻译展示**：提供诗词的白话文翻译
-- **喜欢收藏**：一键收藏喜欢的诗词
+- **喜欢收藏**：一键收藏喜欢的诗词；收藏项永不被历史裁剪删除
 
 ### 智能识别
 - **词牌名检测**：智能识别词牌名，自动切换排版样式（诗 vs 词）
-- **1200+ 词牌名库**：内置完整词牌名数据库（含别体映射）
+- **1200+ 词牌名库**：内置 1237 条词牌名与 272 条别名映射
 - **精确高亮**：只把今日短句那几个字标出来，而非整段加粗
+
+### 主题与配色
+- **亮暗模式**：跟随系统 / 始终浅色 / 始终深色
+- **跟随壁纸**：Material You 动态取色（Android 12+；更低版本回落到派生配色）
+- **六套中国传统色预设**：青花瓷、胭脂、朱砂、竹青、敦煌、秋香
+- **自定义主题**：四个种子色槽位（主色 / 次色 / 第三色 / 背景），其余配色由 Material HCT 算法自动派生，亮暗两套一次配置同时成立
+- **取色器**：色盘（12 个 Material 基础色相 × 4 个明度档 = 48 色，加 34 个带名称的传统色）、HSV 取色器、RGB 编辑器与十六进制输入
+- **实时预览**：选色过程中全 App 即时重绘；不保存离开即回滚
 
 ### 桌面小组件
 - **桌面常驻**：以 Glance 小组件形式展示今日诗词，点击直达 App
-- **定时更新**：支持 15 分钟到 1 天的自定义更新频率
-- **离线兜底**：无网络时自动回落到本地历史记录
-- **背景色配置**：提供 12 种预设背景色，支持自定义颜色
-- **文字色配置**：提供 8 种预设文字色
-- **字体配置**：支持系统字体切换（衬线 / 无衬线 / 等宽 / 默认）
+- **定时更新**：支持 15 分钟到 1 天的自定义更新频率，或永不自动更新
+- **离线兜底**：无网络时自动回落到本地历史记录；缓存为空时显示内置默认句
+- **背景色配置**：提供 12 种预设背景色，支持自定义 ARGB
+- **文字色配置**：提供 8 种预设文字色，支持自定义 ARGB
+- **字体配置**：支持系统字族切换（衬线 / 无衬线 / 等宽 / 默认）
 
-> 小组件尺寸由系统桌面决定，可自由拉伸。
+> 小组件尺寸由系统桌面决定（默认 3×2 格，可自由拉伸）。
+> 所有小组件实例共用同一份配置；Glance 不支持自定义字体文件，自定义 ttf 仅作用于 App 内。
 
 ### 个性化设置
 - **多语言支持**：支持中文、英文、跟随系统
 - **换行模式**：默认、智能标点、强制标点三种模式
 - **应用字体**：4 种系统字体 + 自定义 ttf/otf 文件（仅作用于 App 内，不影响小组件）
 - **历史保留条数**：可设置保留 100 / 200 / 500 / 1000 条或永久保留
-- **主题适配**：深色/浅色主题自动适配，支持 Material You 动态取色
 
 ## 技术栈
 
 | 类别 | 技术 |
 |------|------|
 | **语言** | Kotlin 2.4.21 |
-| **UI 框架** | Jetpack Compose (BOM 2026.12.00) |
+| **UI 框架** | Jetpack Compose (BOM 2026.12.00) + Material 3 |
+| **导航** | Navigation Compose 2.10.2（单 Activity） |
 | **依赖注入** | Hilt 2.61 |
 | **本地存储** | Room 2.8.5 + DataStore 1.3.0 |
-| **网络请求** | Retrofit 2.12.0 + OkHttp 4.12.1 |
+| **网络请求** | Retrofit 2.12.0 + OkHttp 4.12.1 + kotlinx.serialization 1.13.0 |
 | **后台任务** | WorkManager 2.12.0 |
+| **桌面小组件** | Glance AppWidget 1.2.0 |
 | **架构模式** | MVI（State / Intent / SideEffect）+ 纯归约状态机 |
-| **构建** | AGP 9.4.1 / Gradle 9.9.3 / compileSdk 37 / minSdk 24 |
+| **构建** | AGP 9.4.1 / Gradle 9.9.3 / compileSdk 37 / minSdk 24 / targetSdk 37 / JDK 17 |
+| **质量** | detekt 1.23.8、Roborazzi 1.81.0（视觉回归）、Robolectric、Turbine |
 
 ## 项目结构
 
 ```
 JiZhi/
 ├── core/
-│   ├── model/            纯 Kotlin/JVM，零 Android 依赖
-│   │   ├── Sentence.kt           领域模型
-│   │   ├── PoemTypeDetector.kt   诗/词判定
-│   │   ├── LineFormatter.kt      三档换行（唯一实现）
-│   │   ├── Highlighter.kt        短句精确高亮
-│   │   ├── WidgetOptions.kt      字体/颜色/周期等选项
-│   │   └── resources/ci_titles.json   词牌库（1200+ 条）
-│   └── data/             Android Library
-│       ├── db/           Room：实体 / DAO / 数据库
-│       ├── prefs/        DataStore：token / 小组件缓存 / 用户设置
-│       ├── remote/       Retrofit API 与 DTO
-│       ├── repo/         仓库接口与实现
-│       └── di/           Hilt 模块
-└── app/                  Android Application
-    ├── ui/               四个页面（主屏 / 详情 / 历史 / 设置）
-    │   └── theme/        主题与字体
-    ├── ui/navigation/    Compose Navigation
-    ├── widget/           Glance 桌面小组件
-    └── worker/           WorkManager 定时更新
+│   ├── model/                    纯 Kotlin/JVM，零 Android 依赖
+│   │   ├── Sentence.kt               领域模型
+│   │   ├── PoemTypeDetector.kt       诗/词判定
+│   │   ├── LineFormatter.kt          三档换行（唯一实现）
+│   │   ├── Highlighter.kt            短句精确定位
+│   │   ├── TextHighlighter.kt        高亮片段切分
+│   │   ├── ColorParser.kt            ARGB 颜色解析
+│   │   ├── ColorPalette.kt           取色器色盘（12 色相 × 4 档 + 34 传统色）
+│   │   ├── PaletteId.kt              配色标识（壁纸 / 六套预设 / 自定义）
+│   │   ├── PresetPalettes.kt         六套中国传统色种子
+│   │   ├── ThemeSeeds.kt             四个种子色
+│   │   ├── ThemeMode.kt              亮暗模式
+│   │   ├── ColorRole.kt              ColorScheme 角色与 PaletteColors
+│   │   ├── Contrast.kt               WCAG 对比度
+│   │   ├── WidgetOptions.kt          字体/颜色/周期/保留条数选项
+│   │   ├── CiTitlesLoader.kt         词牌库加载
+│   │   └── resources/ci_titles.json  词牌库（1237 条 + 272 条别名映射）
+│   └── data/                     Android Library
+│       ├── db/                   Room：实体 / DAO / 数据库 / 转换器 / 迁移 / 领域映射
+│       ├── prefs/                DataStore：token / 小组件缓存 / 用户设置
+│       ├── remote/               Retrofit API 与 DTO
+│       ├── repo/                 仓库接口与实现、历史裁剪
+│       ├── theme/                TonalSchemeBuilder（HCT 派生配色）
+│       ├── di/                   Hilt 模块（含 @IoDispatcher）
+│       └── schemas/              Room 导出的 schema（1.json / 2.json）
+└── app/                          Android Application
+    ├── ui/
+    │   ├── main/                 主屏
+    │   ├── detail/               详情页
+    │   ├── history/              历史页
+    │   ├── setting/              设置页
+    │   ├── customtheme/          自定义主题与取色器
+    │   ├── navigation/           Compose Navigation
+    │   └── theme/                主题、配色映射、字体、本地化标签
+    ├── widget/glance/            Glance 桌面小组件
+    ├── worker/                   WorkManager 定时更新
+    ├── src/sharedTest/           单测与仪器测试共用的假实现
+    ├── src/test/                 单元测试 + 截图测试
+    ├── src/androidTest/          Compose UI 测试
+    └── src/test/screenshots/     Roborazzi 基线图（6 张）
+├── config/detekt/                detekt 配置与各模块 baseline
+├── tools/build_ci_titles.py      词牌库清洗脚本
+└── docs/superpowers/             设计与计划文档（历史记录）
 ```
 
 依赖方向单向：`app → core:data → core:model`。
 
-## 测试
+## 测试与质量门禁
+
+| 层次 | 数量 | 命令 |
+|------|------|------|
+| `core:model` 单元测试（纯 JVM，毫秒级） | 75 | `./gradlew :core:model:test` |
+| `core:data` 单元测试（Room 转换器 / 迁移 / JSON 契约 / 配色派生） | 22 | `./gradlew :core:data:testDebugUnitTest` |
+| `app` 单元测试（ViewModel 状态机 / 路由 / 主题配置） | 50 | `./gradlew :app:testDebugUnitTest` |
+| Compose UI 测试（需设备或模拟器） | 15 | `./gradlew connectedDebugAndroidTest` |
 
 ```bash
-# 单元测试（core:model 纯 JVM，毫秒级；core:data 含 Room 转换器）
-./gradlew :core:model:test :core:data:testDebugUnitTest
+# 全部单元测试
+./gradlew :core:model:test :core:data:testDebugUnitTest :app:testDebugUnitTest
 
-# UI 测试（需要设备或模拟器）
-./gradlew connectedDebugAndroidTest
+# 静态检查（存量问题记在 baseline，只阻断新增）
+./gradlew detekt
+
+# 视觉回归：比对基线图 / 重新录制基线图
+./gradlew verifyRoborazziDebug
+./gradlew recordRoborazziDebug
 ```
 
-词牌判定、换行规则、高亮定位、更新周期换算、Room 类型转换器均有单元测试覆盖。
+单元测试覆盖：诗词判定、词牌库完整性、换行规则、短句高亮、颜色解析与色盘完整性、
+WCAG 对比度、更新周期换算、Room 类型转换器与 v1→v2 迁移、API JSON 契约、
+HCT 配色派生、五个 ViewModel 的全部状态迁移、路由参数转义。
+
+视觉回归覆盖取色器的三个组件（色盘 / HSV 取色器 / RGB 编辑器）在亮暗两套主题下的渲染，
+共 6 张基线图，存放在 `app/src/test/screenshots/`。
 
 ## 快速开始
 
 ### 环境要求
 
-- Android Studio Arctic Fox 或更高版本
-- JDK 17+
-- Android SDK 37
+- Android Studio（需支持 AGP 9.4 与 compileSdk 37）
+- JDK 17
+- Android SDK Platform 37（API 37.2）
 
 ### 构建项目
 
@@ -117,6 +168,10 @@ JiZhi/
 # Release 构建（需先配置签名，见下）
 ./gradlew assembleRelease
 ```
+
+APK 输出名为 `JiZhi-$versionName-$versionCode-$buildType.apk`。
+`versionName` 由最近的 git tag 递增得到（格式 `XX.YY.ZZ`），`versionCode` 为构建时刻的 Unix 时间戳（秒）。
+Debug 包带 `.debug` 后缀，可与正式包共存。
 
 ### 签名配置
 

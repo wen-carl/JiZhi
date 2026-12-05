@@ -1,12 +1,12 @@
 # JiZhi Android 项目 - 智能体操作指南
 
-**Updated**: 2026-12-03
-**Kotlin**: 2.0.21 | **Compose**: BOM 2024.10.01 | **Hilt**: 2.51.1
+**Updated**: 2026-12-05
+**Kotlin**: 2.4.21 | **Compose**: BOM 2026.12.00 | **Hilt**: 2.61 | **AGP**: 9.4.1 | **Gradle**: 9.9.3
 
 ## 项目概述
 
 JiZhi（今日诗词）是一款基于 Kotlin + Jetpack Compose + Hilt + Room + Retrofit 构建的诗词展示应用。
-采用 **MVI** 状态管理与三模块分层架构。
+采用 **MVI** 状态管理与**三模块分层架构**（`app` / `core:data` / `core:model`）。
 
 **API 来源**：今日诗词 API (jinrishici.com)
 
@@ -14,29 +14,35 @@ JiZhi（今日诗词）是一款基于 Kotlin + Jetpack Compose + Hilt + Room + 
 
 | 功能 | 状态 | 实现位置 |
 |------|------|----------|
-| 每日推荐诗词 | ✅ 完成 | `ui/main/MainScreen.kt` |
-| 换一句（本地历史随机） | ✅ 完成 | `ui/main/MainViewModel.kt` |
-| 刷新（重新拉今日） | ✅ 完成 | `ui/main/MainViewModel.kt` |
-| 历史记录管理 | ✅ 完成 | `ui/history/HistoryScreen.kt` |
-| 诗词详情展示 | ✅ 完成 | `ui/detail/DetailScreen.kt` |
+| 每日推荐诗词 | ✅ 完成 | `app/ui/main/MainScreen.kt` |
+| 换一句（本地历史随机） | ✅ 完成 | `app/ui/main/MainViewModel.kt` |
+| 刷新（重新拉今日） | ✅ 完成 | `app/ui/main/MainViewModel.kt` |
+| 历史记录管理 | ✅ 完成 | `app/ui/history/HistoryScreen.kt` |
+| 诗词详情展示 | ✅ 完成 | `app/ui/detail/DetailScreen.kt` |
 | 词牌名智能检测 | ✅ 完成 | `core/model/PoemTypeDetector.kt` |
-| 短句精确高亮 | ✅ 完成 | `core/model/Highlighter.kt` |
-| 字体自定义配置 | ✅ 完成 | `ui/theme/AppFont.kt` |
-| 桌面小组件 | ✅ 完成 | `widget/glance/SentenceGlanceWidget.kt` |
-| 小组件定时更新 | ✅ 完成 | `worker/SentenceUpdateWorker.kt` |
-| 背景色/文本色配置 | ✅ 完成 | `ui/setting/SettingScreen.kt` |
-| 翻译展示 | ✅ 完成 | `ui/detail/DetailScreen.kt` |
+| 短句精确高亮 | ✅ 完成 | `core/model/Highlighter.kt` + `TextHighlighter.kt` |
+| 亮暗模式 | ✅ 完成 | `app/ui/theme/ThemeConfig.kt` + `ThemeManager.kt` |
+| 跟随壁纸取色 | ✅ 完成 | `app/ui/theme/Theme.kt`（Android 12+） |
+| 六套传统色预设 | ✅ 完成 | `core/model/PresetPalettes.kt` |
+| 自定义主题（四槽位） | ✅ 完成 | `app/ui/customtheme/CustomThemeScreen.kt` |
+| 取色器（色盘/HSV/RGB） | ✅ 完成 | `app/ui/customtheme/ColorPickerComponents.kt` |
+| HCT 配色派生 | ✅ 完成 | `core/data/theme/TonalSchemeBuilder.kt` |
+| 字体自定义配置 | ✅ 完成 | `app/ui/theme/AppFont.kt` |
+| 桌面小组件 | ✅ 完成 | `app/widget/glance/SentenceGlanceWidget.kt` |
+| 小组件定时更新 | ✅ 完成 | `app/worker/SentenceUpdateWorker.kt` |
+| 背景色/文本色配置 | ✅ 完成 | `app/ui/setting/SettingScreen.kt` |
+| 翻译展示 | ✅ 完成 | `app/ui/detail/DetailScreen.kt` |
 | 喜欢/收藏功能 | ✅ 完成 | `core/data/repo/` |
-| 多语言 | ✅ 完成 | `LocaleManager.kt` |
+| 多语言 | ✅ 完成 | `app/LocaleManager.kt` |
 
 ## 入口点
 
 | 组件 | 文件 | 备注 |
 |------|------|------|
-| Application | `JiZhiApplication.kt` | @HiltAndroidApp，启动 WorkManager |
-| Main Activity | `ui/main/MainActivity.kt` | launchMode="singleTask"，支持小组件进入 |
-| 导航 | `ui/navigation/NavGraph.kt` | Compose Navigation，单 Activity |
-| Hilt Modules | `core/data/di/` | SingletonComponent 注入 |
+| Application | `app/src/main/java/com/jizhi/JiZhiApplication.kt` | @HiltAndroidApp，启动 WorkManager、加载主题 |
+| Main Activity | `app/src/main/java/com/jizhi/ui/main/MainActivity.kt` | launchMode="singleTask"，支持小组件进入 |
+| 导航 | `app/src/main/java/com/jizhi/ui/navigation/NavGraph.kt` | Compose Navigation，单 Activity |
+| Hilt Modules | `core/data/src/main/kotlin/com/jizhi/core/data/di/` | SingletonComponent 注入 |
 
 ## 代码结构
 
@@ -44,18 +50,29 @@ JiZhi（今日诗词）是一款基于 Kotlin + Jetpack Compose + Hilt + Room + 
 JiZhi/
 ├── core/
 │   ├── model/              纯 Kotlin/JVM，零 Android 依赖
-│   │   ├── PoemTypeDetector.kt    诗词判定
-│   │   ├── LineFormatter.kt       三档换行（唯一实现）
-│   │   ├── Highlighter.kt         短句精确高亮
-│   │   ├── ColorParser.kt         ARGB 颜色解析
-│   │   ├── WidgetOptions.kt       字体/颜色/周期/保留条数选项
-│   │   └── resources/ci_titles.json   词牌库（1200+ 条）
+│   │   ├── Sentence.kt             领域模型
+│   │   ├── PoemTypeDetector.kt     诗词判定
+│   │   ├── LineFormatter.kt        三档换行（唯一实现）
+│   │   ├── Highlighter.kt          短句精确定位
+│   │   ├── TextHighlighter.kt      高亮片段切分
+│   │   ├── ColorParser.kt          ARGB 颜色解析
+│   │   ├── ColorPalette.kt         取色器色盘（12 色相 × 4 档 + 34 传统色）
+│   │   ├── PaletteId.kt            配色标识
+│   │   ├── PresetPalettes.kt       六套传统色种子
+│   │   ├── ThemeSeeds.kt           四个种子色
+│   │   ├── ThemeMode.kt            亮暗模式
+│   │   ├── ColorRole.kt            ColorScheme 角色
+│   │   ├── Contrast.kt             WCAG 对比度
+│   │   ├── WidgetOptions.kt        字体/颜色/周期/保留条数选项
+│   │   ├── CiTitlesLoader.kt       词牌库加载
+│   │   └── resources/ci_titles.json 词牌库（1237 条 + 272 条别名映射）
 │   └── data/               Android Library
-│       ├── db/             Room：实体 / DAO / 数据库 / 转换器
-│       ├── prefs/          DataStore：token / 缓存 / 用户设置
+│       ├── db/             Room：实体 / DAO / 数据库 / 转换器 / 迁移 / 领域映射
+│       ├── prefs/          DataStore：token / 缓存 / 用户设置（接口 + 实现）
 │       ├── remote/         Retrofit API 与 DTO
 │       ├── repo/           仓库接口与实现、历史裁剪
-│       └── di/             Hilt 模块
+│       ├── theme/          TonalSchemeBuilder（HCT 派生）
+│       └── di/             Hilt 模块 + @IoDispatcher
 └── app/                    Android Application
     ├── ui/
     │   ├── navigation/     NavGraph / NavRoutes
@@ -63,9 +80,13 @@ JiZhi/
     │   ├── detail/         详情页
     │   ├── history/        历史页
     │   ├── setting/        设置页
-    │   └── theme/          主题、颜色、字体
+    │   ├── customtheme/    自定义主题与取色器
+    │   └── theme/          主题、配色映射、字体、本地化标签
     ├── widget/glance/      Glance 桌面小组件
     ├── worker/             WorkManager 定时更新
+    ├── src/sharedTest/     单测与仪器测试共用的假实现
+    ├── src/test/           单元测试 + 截图测试
+    ├── src/androidTest/    Compose UI 测试
     ├── Constants.kt        应用层常量
     └── LocaleManager.kt    语言管理
 ```
@@ -114,6 +135,24 @@ SentenceOrigin(
 ```
 
 DTO 统一用 kotlinx.serialization（`@Serializable`），字段名与 JSON key 一致，**不需要** `@SerialName`。
+`Json` 配置 `ignoreUnknownKeys = true`：接口新增字段不应导致解析失败。
+
+## MVI 与纯归约状态机
+
+五个页面（主屏 / 详情 / 历史 / 设置 / 自定义主题）各有一组 MVI 三件套。
+
+- **意图分两类**：用户意图（界面派发）与内部意图（副作用结果回灌）
+- **全部状态迁移落在一个纯函数** `reduce(state, intent)` 里 —— 不读 IO、不发副作用、不依赖协程
+- 副作用由 `processIntent` 在归约**之后**按意图类型分发
+- 「刷新 / 换一句」的去重守卫必须读**归约前**的状态（归约会打开「进行中」标记）
+
+```kotlin
+fun processIntent(intent: MainIntent) {
+    val before = _state.value
+    _state.update { reduce(it, intent) }
+    when (intent) { /* 副作用 */ }
+}
+```
 
 ## 诗词类型检测
 
@@ -125,8 +164,45 @@ DTO 统一用 kotlinx.serialization（`@Serializable`），字段名与 JSON key
 
 > 判定必须传入**全文**（`originContentList.joinToString("\n")`），短句只有一行无法判断句式。
 
-词牌库在 `core/model/src/main/resources/ci_titles.json`（1200+ 条，含别名映射），
+词牌库在 `core/model/src/main/resources/ci_titles.json`（1237 条 + 272 条别名映射），
 **不在代码里**。清洗脚本 `tools/build_ci_titles.py`。
+
+## 主题与配色系统
+
+### 四槽位种子 → 全套 ColorScheme
+
+```
+ThemeSeeds(primary, secondary, tertiary, background)
+   → TonalSchemeBuilder.build(seeds, dark)   逐槽位派生 TonalPalette，按 tone 取色
+   → PaletteColors（36 个 ColorRole → ARGB）
+   → ColorSchemeMapper.toColorScheme(palette, dark)
+```
+
+- 亮/暗两套取不同的 tone 编号，**用户配置一次，亮暗同时成立**
+- `TonalPalette.tone()` / `Hct.toInt()` 带 `@RestrictTo(LIBRARY_GROUP)`，
+  已在 `TonalSchemeBuilder` 内局部抑制（`material-color-utilities` 在本项目镜像源不可得）
+
+### 配色来源
+
+| `PaletteId` | 行为 |
+|-------------|------|
+| `WALLPAPER` | Android 12+ 用 Material You 动态取色；更低版本回落到派生配色 |
+| 六个传统色 | 取 `PresetPalettes` 的种子色 |
+| `CUSTOM` | 用户选定的四个种子色 |
+
+### 预览与持久化分离
+
+`ThemeManager` 持有 `persistedConfig`（已落盘）与 `_config`（当前生效，Compose 只订阅它）。
+`preview()` 只写内存，全 App 即时重绘；`endPreview()` 回滚。
+`CustomThemeViewModel.onCleared()` 里若未保存同样回滚。
+
+### 本地化分层
+
+`core:model` 是纯 JVM 模块，拿不到 `R.string`。因此：
+
+- 枚举只保留**数值**（`LineBreakMode` / `UpdateIntervalOptions` / `HistoryKeepCountOptions`）
+- 显示名集中在 `app/ui/theme/ThemeLabels.kt`，用 `stringResource` 按当前语言解析
+- 缺失的标题/朝代/作者以**空串**落库，渲染时由 `app/ui/SentenceText.kt` 补本地化兜底
 
 ## 字体配置系统
 
@@ -137,7 +213,7 @@ DTO 统一用 kotlinx.serialization（`@Serializable`），字段名与 JSON key
 | serif | 衬线体 | serif |
 | monospace | 等宽体 | monospace |
 
-自定义字体：文件复制到应用私有目录，路径存 DataStore。
+自定义字体：文件复制到应用私有目录（`copyFontToPrivateDir`），路径存 DataStore。
 **Glance 小组件只支持系统字族**，自定义 ttf 仅作用于 App 内。
 
 应用级字体经 `ui/theme/AppFont.kt` 的 `LocalAppFontFamily` 下发，
@@ -181,6 +257,7 @@ DTO 统一用 kotlinx.serialization（`@Serializable`），字段名与 JSON key
 | Entity | `*Entity` | `SentenceEntity` |
 | DAO | `*Dao` | `SentenceDao` |
 | Module | `*Module` | `DatabaseModule` |
+| 槽位 | `*Slot` | `ThemeSlot` |
 
 ### 架构规则
 
@@ -190,6 +267,9 @@ DTO 统一用 kotlinx.serialization（`@Serializable`），字段名与 JSON key
 4. ViewModel 只通过 Repository 访问数据，不直接调用 API
 5. Widget 无法使用 Hilt，使用 `JiZhiDatabase.getInstance()`
 6. **禁止** 在 Composable 里手动 new 数据层对象（应经 ViewModel 注入）
+7. **禁止** 在 `core:model` 引入 Android 依赖
+8. **禁止** 让 Room 实体或网络 DTO 越过 `core:data` 边界（上层只认 `Sentence`）
+9. **禁止** 在 `core:data` / `core:model` 里持有面向用户的文案（显示名集中在 app 层）
 
 ### 构建命令
 
@@ -200,6 +280,9 @@ DTO 统一用 kotlinx.serialization（`@Serializable`），字段名与 JSON key
 ./gradlew testDebugUnitTest        # 全部单元测试
 ./gradlew :core:model:test         # 纯逻辑单测（毫秒级）
 ./gradlew connectedDebugAndroidTest # UI 测试（需设备/模拟器）
+./gradlew detekt                    # 静态检查（只阻断新增问题）
+./gradlew verifyRoborazziDebug      # 视觉回归（比对基线图）
+./gradlew recordRoborazziDebug      # 重新录制基线图
 ./gradlew lintDebug                # Lint
 ./gradlew clean assembleDebug      # 清理并构建
 ```
@@ -207,37 +290,38 @@ DTO 统一用 kotlinx.serialization（`@Serializable`），字段名与 JSON key
 ### 签名配置
 
 签名信息从根目录 `keystore.properties` 读取（**不入库**，模板见
-`keystore.properties.example`）。未配置时 `assembleRelease` 产出未签名 APK。
+`keystore.properties.example`）。未配置时 `assembleRelease` 产出未签名 APK；
+Debug 构建始终使用 AGP 默认 debug 签名。
 
 ### CI/CD 惯例
 
 | Workflow | 触发条件 | 用途 |
 |----------|----------|------|
-| `ci.yml` | push/PR to main | 构建 + 单测 + lint + **UI 测试（无头模拟器）** |
+| `ci.yml` | push/PR to main/master/develop | 构建 + 单测 + lint + **detekt** + **视觉回归** + Release 构建 + UI 测试（无头模拟器） |
 | `release.yml` | push to master | 自动版本递增 + tag + release |
 | `opencode.yml` | @opencode 提及 | AI 代码审查 |
 
 **非标准模式:**
 - **Tencent 镜像**: `settings.gradle.kts` 使用腾讯 CDN 镜像
-- **版本名**: 从 git tag 自动计算 (x.y.z 格式，XX.YY.ZZ)
+- **版本名**: 从 git tag 自动计算 (XX.YY.ZZ 格式)
 - **versionCode**: Unix 时间戳 (秒) 而非递增整数
-- **APK 命名**: `JiZhi-$versionName($versionCode)-$buildType.apk`
+- **APK 命名**: `JiZhi-$versionName-$versionCode-$buildType.apk`
+- **KSP 增量**: 已关闭（Gradle 9 + KSP 2.3 下会导致 connectedAndroidTest 偶发失败）
 
 ### 测试状态
 
 | 层次 | 数量 | 说明 |
 |------|------|------|
-| 单元测试 | 57 个 | `core/model` 纯 JVM + `core/data` 转换器/序列化契约 |
-| UI 测试 | 15 个 | `app/src/androidTest`，Compose，需模拟器（Pixel_10a / Android 17 已验证通过） |
+| `core:model` 单元测试 | 75 | 纯 JVM：判定、词牌库完整性、换行、高亮、颜色解析、色盘、对比度、周期换算 |
+| `core:data` 单元测试 | 22 | Room 转换器、v1→v2 迁移、API JSON 契约、HCT 配色派生 |
+| `app` 单元测试 | 50 | 五个 ViewModel 的状态迁移、路由转义、主题配置、截图测试 |
+| Compose UI 测试 | 15 | `app/src/androidTest`，需模拟器 |
 
-单元测试覆盖：诗词判定、词牌库完整性、换行规则、短句高亮、颜色解析、
-更新周期换算、Room 转换器、API JSON 契约、HSL 转换、色盘完整性。
-
-UI 测试覆盖：主屏加载/换一句/刷新/收藏、详情页标题与高亮、历史页列表与收藏、
-设置页外观分组与主题切换链路（设置页 → ViewModel → ThemeManager → 全局生效）。
+视觉回归：取色器的色盘 / HSV 取色器 / RGB 编辑器 × 亮暗两套主题 = 6 张基线图，
+存于 `app/src/test/screenshots/`。基线图是「期望值」而非构建中间产物，**必须入库**。
 
 ```bash
-./gradlew :core:model:test :core:data:testDebugUnitTest   # 单元测试
+./gradlew :core:model:test :core:data:testDebugUnitTest :app:testDebugUnitTest  # 单元测试
 ./gradlew :app:connectedDebugAndroidTest                    # UI 测试（需模拟器）
 ```
 
@@ -246,6 +330,7 @@ UI 测试覆盖：主屏加载/换一句/刷新/收藏、详情页标题与高�
 1. **Glance 不支持自定义字体**：小组件只能用系统字族
 2. **词牌名列表需持续补充**：见 `core/model/AGENTS.md` 的验收锚点
 3. **API 稳定性**：依赖第三方 API（按日固定返回一句）
+4. **「跟随壁纸」在 Android 12 以下不可用**：回落到默认派生配色
 
 ## 关键规则
 
@@ -253,6 +338,8 @@ UI 测试覆盖：主屏加载/换一句/刷新/收藏、详情页标题与高�
 2. 禁止提交代码（除非用户明确要求）
 3. 修改后必须运行 `./gradlew assembleDebug`
 4. 单元测试通过后再提交
+5. 禁止提交构建/测试中间产物；若方案必须提交生成物（如 Roborazzi 基线 PNG），
+   须在提交信息正文里说明其性质与理由
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence

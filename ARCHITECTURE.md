@@ -1,267 +1,398 @@
-# JiZhi 今日诗词 - 应用架构与设计
+# JiZhi 今日诗词 — 架构与设计
 
 ## 应用介绍
 
-**JiZhi（今日诗词）** 是一款展示每日推荐诗词的 Android 应用，通过整合今日诗词 API，为用户提供优美诗词的欣赏与收藏功能。
+**JiZhi（今日诗词）** 是一款展示每日推荐诗词的 Android 应用。它通过今日诗词 API 获取数据，
+用 Room 落地历史，用 Material HCT 算法从四个种子色派生整套配色，并用 Glance 在桌面常驻一句诗。
 
-### 核心功能
+### 核心能力
 
-| 功能 | 描述 |
+| 能力 | 说明 | 实现位置 |
+|------|------|----------|
+| 每日推荐 | 拉取今日诗句并落库 | `core/data/repo/DefaultSentenceRepository.kt` |
+| 换一句 | 从本地历史随机取一条（排除当前句） | `core/data/db/SentenceDao.kt` |
+| 刷新 | 重新请求服务端今日推荐 | `app/ui/main/MainViewModel.kt` |
+| 历史记录 | Room 存储、按保留条数裁剪、收藏永不被裁 | `core/data/repo/HistoryCleaner.kt` |
+| 诗词详情 | 完整诗词、翻译、作者、朝代、推荐理由 | `app/ui/detail/` |
+| 词牌判定 | 三级规则识别诗/词 | `core/model/PoemTypeDetector.kt` |
+| 短句高亮 | 只高亮今日短句那几个字 | `core/model/Highlighter.kt` + `TextHighlighter.kt` |
+| 主题配色 | 亮暗模式 + 跟随壁纸 + 六套传统色 + 自定义四槽位 | `app/ui/theme/` + `core/data/theme/TonalSchemeBuilder.kt` |
+| 取色器 | 色盘 / HSV 取色器 / RGB 编辑器 / 十六进制输入 | `app/ui/customtheme/` |
+| 桌面小组件 | Glance 渲染、点击进入 App | `app/widget/glance/SentenceGlanceWidget.kt` |
+| 定时更新 | WorkManager 周期任务，离线回落本地历史 | `app/worker/SentenceUpdateWorker.kt` |
+| 字体配置 | 4 种系统字族 + 自定义 ttf（仅 App 内） | `app/ui/theme/AppFont.kt` |
+| 多语言 | 中文 / 英文 / 跟随系统 | `app/LocaleManager.kt` |
+
+---
+
+## 分层架构
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│  app  (Android Application)                                          │
+│                                                                      │
+│  ui/main  ui/detail  ui/history  ui/setting  ui/customtheme           │
+│      └── MVI: State / Intent / SideEffect / ViewModel / Screen       │
+│  ui/navigation      单 Activity + Compose Navigation                │
+│  ui/theme           ThemeManager / ThemeConfig / ColorSchemeMapper   │
+│  widget/glance      Glance 桌面小组件                                 │
+│  worker             WorkManager 定时更新                              │
+└──────────────────────────────┬───────────────────────────────────────┘
+                               │ 只向下依赖
+┌──────────────────────────────┴───────────────────────────────────────┐
+│  core:data  (Android Library)                                        │
+│                                                                      │
+│  repo      SentenceRepository（接口）+ DefaultSentenceRepository      │
+│  db        Room：实体 / DAO / 转换器 / v1→v2 迁移 / 领域映射         │
+│  prefs     DataStore：token / 小组件缓存 / 用户设置（接口 + 实现）    │
+│  remote    Retrofit API + kotlinx.serialization DTO                  │
+│  theme     TonalSchemeBuilder —— HCT 派生配色                        │
+│  di        Hilt 模块 + @IoDispatcher 限定符                           │
+└──────────────────────────────┬───────────────────────────────────────┘
+                               │
+┌──────────────────────────────┴───────────────────────────────────────┐
+│  core:model  (纯 Kotlin/JVM，零 Android 依赖)                        │
+│                                                                      │
+│  Sentence（领域模型） PoemTypeDetector LineFormatter Highlighter    │
+│  TextHighlighter ColorParser ColorPalette PaletteId PresetPalettes  │
+│  ThemeSeeds ThemeMode ColorRole Contrast WidgetOptions               │
+│  CiTitlesLoader + resources/ci_titles.json                           │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+**依赖方向单向：`app → core:data → core:model`。** 下层不感知上层，反向依赖一律禁止。
+
+### 三层各自的边界
+
+- **core:model** —— 只有纯逻辑。不含 Context、View、DataStore，不做 I/O。
+  领域模型 `Sentence` 定义在这一层：它是**存储无关**的抽象，
+  UI 层只认 `Sentence`，不认识 Room 的 `SentenceEntity`，也不认识网络 DTO。
+- **core:data** —— 所有存储细节都止步于此。实体与 DTO 在这一层完成双向映射
+  （`SentenceMappers.kt`、`SentenceResponse.toDomain()`），
+  映射是纯字段搬运，不做任何语义变化。
+- **app** —— 渲染与交互。不持有数据层细节，不直接调用 API。
+
+---
+
+## MVI + 纯归约状态机
+
+五个页面（主屏 / 详情 / 历史 / 设置 / 自定义主题）各有一组 MVI 三件套：
+
+```
+XxxState       不可变数据类，含全部渲染所需字段
+XxxIntent      sealed interface，所有用户动作与副作用结果都走它
+XxxSideEffect  一次性事件（导航、Toast、重建 Activity）
+```
+
+`Intent` 刻意分成两类：
+
+- **用户意图** —— 由界面派发（加载、收藏、换一句、刷新、导航、开关弹层）。
+- **内部意图** —— 副作用的结果回灌（`LoadSucceeded` / `FavoriteUpdated` / `SettingsLoaded` …）。
+
+内部意图的存在是为了让**全部状态迁移落在一个纯函数里**：
+
+```kotlin
+// MainViewModel.kt
+internal fun reduce(state: MainState, intent: MainIntent): MainState = when (intent) { ... }
+```
+
+`reduce` 不读 IO、不发副作用、不依赖协程调度 —— 同样的 `(state, intent)` 永远得到同样的新状态。
+副作用由 `processIntent` 在归约之后按意图类型分发：
+
+```kotlin
+fun processIntent(intent: MainIntent) {
+    val before = _state.value          // 守卫必须基于归约之前的状态
+    _state.update { reduce(it, intent) }
+    when (intent) { /* 副作用 */ }
+}
+```
+
+> 「刷新 / 换一句」的去重守卫必须读**归约前**的状态：归约本身会打开「进行中」标记，
+> 之后再判断就分不清是「刚刚点的」还是「早就在跑的」。
+
+因为状态机不依赖协程与 IO，它可以脱离 Android 运行时直接单测 ——
+`MainViewModel` / `DetailViewModel` / `HistoryViewModel` / `SettingViewModel` / `CustomThemeViewModel`
+五个 ViewModel 的每一条迁移都有用例覆盖。
+
+---
+
+## 依赖注入
+
+全部依赖由 Hilt 提供（`SingletonComponent`）：
+
+| 模块 | 提供 |
 |------|------|
-| **每日推荐** | 从 API 获取每日推荐诗词，包含诗句、作者、朝代、推荐理由 |
-| **历史记录** | 自动保存已获取的诗句，支持查看历史记录、滑动删除 |
-| **诗词详情** | 完整诗词展示，支持原文和翻译，智能诗词/词牌类型检测 |
-| **桌面小组件** | 支持桌面小组件展示精选句子，支持自定义颜色和字体 |
-| **后台更新** | WorkManager 定时后台更新句子，可配置更新周期 |
-| **离线缓存** | Room 数据库本地存储，支持离线查看 |
-| **字体配置** | 支持系统字体和自定义字体（.ttf/.otf） |
-| **个性化设置** | 换行模式、背景色、文本色、字体等配置 |
+| `DatabaseModule` | `JiZhiDatabase`（单例，与 Widget 手动获取同一实例）、`SentenceDao` |
+| `NetworkModule` | `OkHttpClient`、`Retrofit`、`JinrishiciApiService` |
+| `PreferencesModule` | `WidgetPreferences` 接口 → `DefaultWidgetPreferences` 实现 |
+| `RepositoryModule` | `SentenceRepository` → `DefaultSentenceRepository` |
+| `DispatchersModule` | `@IoDispatcher CoroutineDispatcher` |
+
+### 为什么把 `Dispatchers.IO` 也做成依赖
+
+硬编码 `Dispatchers.IO` 时，依赖 IO 的单元测试无法控制时序 ——
+测试要么真的跑在 IO 线程上（不确定、可能挂起），要么只能绕开被测逻辑。
+注入之后，测试用 `StandardTestDispatcher` 替换 IO 调度器，整条调用链同步可测。
+
+### 为什么 `WidgetPreferences` 是接口
+
+原本它是个具体类，直接持有 DataStore。后果有两个：
+
+1. **单元测试无法替换它** —— ViewModel 一旦依赖它，就等于依赖真实的 DataStore
+   （全局单例、跑在真实 IO 上、还持有文件锁），测试时好时坏。
+2. **依赖方向被绑死** —— 上层要换存储方案（DataStore → Proto / 文件 / 内存），
+   就得改所有 ViewModel 的构造签名。
+
+抽成接口后实现是 `DefaultWidgetPreferences`（DataStore 版），
+测试换成 `app/src/sharedTest/.../FakeWidgetPreferences.kt`（内存版），彻底不碰真实 IO。
+
+### 例外：Glance 小组件
+
+`SentenceGlanceWidget` 由系统实例化，拿不到 Hilt 注入。因此它直接
+`DefaultWidgetPreferences(context)` / `JiZhiDatabase.getInstance(context)`。
+为保证与 Hilt 注入的是同一份数据，这两处都取**全局单例**。
 
 ---
 
-## 技术架构
+## 数据流
 
-### 整体架构
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                         UI Layer                                 │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐  ┌─────────┐│
-│  │  MainScreen │  │HistoryScreen│  │ DetailScreen│  │ Setting ││
-│  │  (Compose)  │  │  (Compose)  │  │  (Compose)  │  │Screen   ││
-│  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘  └────┬────┘│
-│         │                │                │               │     │
-│  ┌──────┴────────────────┴────────────────┴───────────────┴────┐│
-│  │                    ViewModels (MVVM)                         ││
-│  │  MainViewModel  │  HistoryViewModel │ DetailViewModel        ││
-│  └─────────────────┴───────────────────┴────────────────────────┘│
-└─────────────────────────────┬────────────────────────────────────┘
-                              │
-┌─────────────────────────────┴────────────────────────────────────┐
-│                          Data Layer                               │
-│  ┌────────────────────────────────────────────────────────────┐  │
-│  │              SentenceRepository                             │  │
-│  │  - 网络请求 (Retrofit)                                      │  │
-│  │  - 本地存储 (Room)                                          │  │
-│  │  - 配置管理 (SharedPreferences/DataStore)                   │  │
-│  │  - 统一的数据访问入口                                        │  │
-│  └─────────────────────────┬──────────────────────────────────┘  │
-│                            │                                       │
-│    ┌───────────────────────┼───────────────────────┐              │
-│    │                       │                       │              │
-│  Network               Local                    Config             │
-│  ┌──────────────────┐  ┌──────────────────┐  ┌────────────────┐  │
-│  │JinrishiciApiServ │  │ Room Database    │  │SharedPreferenc │  │
-│  │- getSentence()   │  │- SentenceEntity  │  │- WidgetPref    │  │
-│  │- getToken()      │  │- SentenceDao     │  │- Font options  │  │
-│  └──────────────────┘  └──────────────────┘  └────────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-┌─────────────────────────────┴────────────────────────────────────┐
-│                   Dependency Injection (Hilt)                     │
-│  ┌─────────────┐  ┌──────────────┐  ┌─────────────────┐          │
-│  │NetworkModule│  │DatabaseModule│  │RepositoryModule │          │
-│  └─────────────┘  └──────────────┘  └─────────────────┘          │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-┌─────────────────────────────┴────────────────────────────────────┐
-│                    Background Processing                          │
-│  ┌────────────────────────────────────────────────────────────┐  │
-│  │              WorkManager                                    │  │
-│  │  - SentenceUpdateWorker (定时更新)                          │  │
-│  │  - App Startup 初始化                                       │  │
-│  └────────────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### 目录结构
+### 主屏加载
 
 ```
-com.jizhi/
-├── ui/                        # UI 层
-│   ├── main/                  # 主页面
-│   │   ├── MainActivity.kt    # 主 Activity（launchMode=singleTask）
-│   │   ├── MainScreen.kt      # Compose 主页面
-│   │   └── MainViewModel.kt   # 主页面 ViewModel
-│   ├── history/               # 历史记录
-│   │   ├── HistoryActivity.kt # 历史记录容器 Activity
-│   │   ├── HistoryScreen.kt   # Compose 历史列表
-│   │   └── HistoryViewModel.kt# 历史记录 ViewModel
-│   ├── detail/                # 诗词详情
-│   │   ├── DetailActivity.kt  # 详情页 Activity
-│   │   └── DetailViewModel.kt # 详情页 ViewModel
-│   ├── setting/               # 设置页面
-│   │   └── SettingActivity.kt # 设置页面（含字体/颜色配置）
-│   └── theme/                 # Compose 主题
-│       ├── Theme.kt           # Material 3 主题配置
-│       ├── Color.kt           # 颜色定义
-│       └── Type.kt            # 字体配置
-├── data/                      # 数据层
-│   ├── local/                 # Room 数据库
-│   │   ├── SentenceEntity.kt  # 句子实体（包含原文和翻译）
-│   │   ├── SentenceDao.kt     # DAO 接口
-│   │   ├── JiZhiDatabase.kt   # Room 数据库配置
-│   │   └── WidgetSentenceDataStore.kt # DataStore 存储
-│   ├── remote/                # 网络请求
-│   │   ├── SentenceResponse.kt     # API 响应模型
-│   │   ├── JinrishiciApiService.kt # Retrofit API 接口
-│   │   └── JinrishiciClient.kt     # 网络客户端（含令牌管理）
-│   ├── PoemType.kt            # 诗词类型检测（800+词牌名）
-│   ├── PoemFormatter.kt       # 内容格式化工具（换行处理）
-│   └── WidgetPreferences.kt   # SharedPreferences 封装（含字体配置）
-├── di/                        # Hilt 模块
-│   ├── DatabaseModule.kt      # 数据库模块
-│   ├── NetworkModule.kt       # 网络模块
-│   └── RepositoryModule.kt    # 仓库模块
-├── repository/                # 数据仓库
-│   └── SentenceRepository.kt  # 句子数据仓库
-├── worker/                    # WorkManager
-│   └── SentenceUpdateWorker.kt# 定时更新 Worker
-└── widget/                    # 桌面小组件
-    ├── SentenceWidgetProvider.kt  # AppWidgetProvider
-    ├── SentenceWidgetViewsFactory.kt # RemoteViews 工厂
-    └── SentenceWidgetService.kt   # 小组件服务
+LoadTodaySentence
+   ├─ fromWidget=true  → 读小组件缓存 → 命中则用，订阅 Room 流回填收藏态
+   │                   → 未命中则回落本地历史随机
+   └─ fromWidget=false → 请求 /sentence → 落库 → 回填小组件缓存 → 刷新小组件
+                            └─ 失败 → LoadFailed
 ```
+
+加载成功后订阅 `repository.getSentenceByIdFlow(id)`：库里的收藏状态变化会实时回灌 UI
+（`SentenceUpdated` 意图），无需页面自行刷新。
+
+### 收藏写入的两个陷阱
+
+1. **落库用 REPLACE 语义** —— `insert` 会先删旧行再插新行。
+   所以拉取今日句前必须先取出旧行，把 `isFavorite` 与原 `createdAt` 带过来，
+   否则每次拉取今日句都会抹掉用户的收藏、把旧记录挤出保留窗口。
+   `DefaultSentenceRepository.getTodaySentence()` 与 `SentenceUpdateWorker.saveToRoomHistory()` 都做了这件事。
+2. **状态翻转必须在写成功之后** —— 页面先显示「未收藏」，写库成功后才翻转，
+   写失败时页面不该显示已收藏。
+
+### 历史裁剪
+
+`HistoryCleaner.clean(keepCount)` 按用户设置裁剪，`deleteOldData` 的 SQL 里
+`isFavorite = 0` 排除了收藏项 —— 用户收藏的旧句往往落在窗口之外，
+一并删除会造成收藏静默消失。
 
 ---
 
-## 设计思想
+## 主题与配色
 
-### 1. Clean Architecture + MVVM
+### 四槽位种子 → 全套 ColorScheme
 
-采用 Clean Architecture 原则，将应用分为三层：
+用户只表达色相意图，其余角色由 Material 官方 HCT 算法派生：
 
-- **UI 层**：负责展示和用户交互，使用 Jetpack Compose 实现声明式 UI
-- **数据层**：统一管理网络请求和本地存储，对上层屏蔽数据来源细节
-- **依赖注入层**：使用 Hilt 统一管理所有依赖，实现解耦
-
-### 2. 依赖注入 (Hilt)
-
-所有依赖通过 Hilt 注入，避免手动创建实例：
-
-```kotlin
-// ViewModel 注入示例
-@HiltViewModel
-class MainViewModel @Inject constructor(
-    private val repository: SentenceRepository
-) : ViewModel()
-
-// Activity 注入示例
-@AndroidEntryPoint
-class MainActivity : ComponentActivity()
+```
+ThemeSeeds(primary, secondary, tertiary, background)
+        │
+        ▼  TonalSchemeBuilder.build(seeds, dark)
+   每个槽位独立派生一个 TonalPalette
+        │
+        ▼  按 tone 编号取色（亮/暗用不同 tone）
+   PaletteColors（ColorRole → ARGB，36 个角色）
+        │
+        ▼  ColorSchemeMapper.toColorScheme(palette, dark)
+   Compose ColorScheme（未派生的角色沿用 Material 默认值）
 ```
 
-### 3. 数据流设计
+亮/暗两套取不同的 tone 编号，因此**用户配置一次，亮暗同时成立**。
 
-使用 Kotlin Flow 和 StateFlow 实现响应式数据流：
+> `TonalPalette.tone()` 与 `Hct.toInt()` 在 `com.google.android.material:material` 中带
+> `@RestrictTo(LIBRARY_GROUP)`（官方单独发布 `material-color-utilities` 就是为绕开该限制，
+> 而该 artifact 在本项目镜像源上不可得），故在 `TonalSchemeBuilder` 内局部抑制该检查。
 
-```kotlin
-// ViewModel 中的状态
-private val _uiState = MutableStateFlow<MainUiState>(MainUiState.Loading)
-val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+### 三种配色来源
 
-// Composable 中收集状态
-val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-```
+| 来源 | `PaletteId` | 行为 |
+|------|-------------|------|
+| 跟随壁纸 | `WALLPAPER` | Android 12+ 用 Material You 动态取色；更低版本回落到派生配色 |
+| 预设 | 六个传统色 | 取 `PresetPalettes` 的种子色走同一条派生链路 |
+| 自定义 | `CUSTOM` | 用户选定的四个种子色 |
 
-### 4. 错误处理
+### 预览与持久化分离
 
-使用 `Result<T>` 包装可能失败的操作：
+`ThemeManager` 分两份状态：
 
-```kotlin
-suspend fun getTodaySentence(): Result<SentenceResponse> {
-    return try {
-        val response = apiService.getSentence(token)
-        if (response.status == "success") {
-            Result.success(response)
-        } else {
-            Result.failure(Exception(response.errMessage))
-        }
-    } catch (e: Exception) {
-        Result.failure(e)
-    }
-}
-```
+- `persistedConfig` —— 已落盘的值
+- `_config` —— 当前生效的值（Compose 只订阅这一个）
 
-### 5. 后台任务
+选色过程中调 `preview()` 只写内存，全 App 即时重绘；离开页面调 `endPreview()` 回滚。
+`CustomThemeViewModel.onCleared()` 里若未保存同样回滚。
 
-使用 WorkManager 管理后台任务，确保任务在应用退出后仍能执行：
+### 本地化分层
 
-```kotlin
-@HiltWorker
-class SentenceUpdateWorker @Inject constructor(
-    @Assisted context: Context,
-    @Assisted params: WorkerParameters,
-    private val repository: SentenceRepository
-) : CoroutineWorker(context, params) {
-    // 定时更新句子
-}
-```
+`core:model` 是纯 JVM 模块，拿不到 `R.string`。因此：
 
-### 6. 版本目录管理
-
-使用 Gradle Version Catalog (`libs.versions.toml`) 集中管理依赖版本：
-
-```toml
-[versions]
-kotlin = "2.0.21"
-ksp = "2.0.21-1.0.25"
-agp = "8.7.2"
-hilt = "2.51.1"
-room = "2.6.1"
-composeBom = "2024.06.00"
-
-[libraries]
-kotlin = { group = "org.jetbrains.kotlin", name = "kotlin", version.ref = "kotlin" }
-hilt = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
-```
-
-### 7. 诗词类型检测
-
-通过词牌名数据库和内容格式智能判断诗词类型：
-
-```kotlin
-fun detectPoemType(title: String, content: String = ""): PoemType {
-    // 策略1：标题检测 - 检测词牌名格式（如"卜算子·咏梅"）
-    // 策略2：内容格式检测 - 诗句每句字数相同，词句长短不一
-    // 词牌名数据库：800+ 词牌名，含变体
-}
-```
-
-### 8. 字体配置系统
-
-支持系统字体和自定义字体的灵活配置：
-
-```kotlin
-data class FontOption(
-    id: String,           // 唯一标识
-    name: String,         // 显示名称
-    fontFamily: String,   // Typeface 家族名称或字体路径
-    isCustom: Boolean,    // 是否自定义字体
-    fontPath: String?     // 自定义字体文件路径
-)
-
-// 使用选中的字体
-val fontOption = widgetPreferences.getSelectedFontOption(context)
-val typeface = FontOptions.getTypeface(context, fontOption)
-```
+- 枚举只保留**数值**（`LineBreakMode`、`UpdateIntervalOptions`、`HistoryKeepCountOptions`）。
+- 显示名集中在 `app/ui/theme/ThemeLabels.kt`，用 `stringResource` 按当前语言解析。
+- 缺失的标题/朝代/作者以**空串**落库，渲染时由 `app/ui/SentenceText.kt` 补上本地化兜底。
 
 ---
 
-## 第三方库依赖
+## 词牌判定
+
+见 `core/model/AGENTS.md`。三级规则，顺序不可调换：
+
+1. 标题以「词牌名 + 分隔符」开头 → 词（最可靠，API 对词一律返回「词牌·首句」）
+2. 正文句长参差（极差 > 2）且行数 ≥ 2 → 词
+3. 标题完全等于词牌名 → 词，**但句式整齐时不生效**（避免误伤「春晓」「相思」等同形诗名）
+
+> 判定必须传入**全文**（`originContentList.joinToString("\n")`）。
+> 短句只有一行，无法据此判断句式是否整齐。
+
+词牌库在 `core/model/src/main/resources/ci_titles.json`（1237 条 + 272 条别名映射），
+**不在代码里**。清洗脚本 `tools/build_ci_titles.py`。
+
+---
+
+## 本地存储
+
+### Room
+
+| 项 | 值 |
+|----|----|
+| 库名 | `jizhi_database.db` |
+| 版本 | 2 |
+| 实体 | `sentences`（主键 `id`，String） |
+| 列表字段 | `List<String>` + `@TypeConverter`（JSON 文本落库） |
+| Schema | `core/data/schemas/` 下导出 `1.json` / `2.json` |
+
+### v1 → v2 迁移
+
+v1（已发布版本 v0.0.1）与 v2 有两处差异：列表字段的存储格式（`|||` 分隔 → JSON 数组），
+以及多一列已在 v2 删除的 `isFromWidget`。
+
+迁移**必须保住用户的收藏标记（`isFavorite`）与历史记录（`createdAt`）** ——
+这两样无法从网络重新获取。此前用 `fallbackToDestructiveMigration()` 一把重建数据库，
+等于让所有 v1 用户在升级时丢掉收藏与历史。
+
+由于 v1 的 `|||` 串无法用纯 SQL 正确转成 JSON 数组（需处理引号、反斜杠等转义），
+`MIGRATION_1_2` 在 Kotlin 侧逐行转换后再写回：新表建为 `sentences_v2`，
+逐行搬运并转码，然后删旧表、改名到位。迁移有 Robolectric 单测覆盖。
+
+### DataStore
+
+| 文件 | 内容 |
+|------|------|
+| `jizhi_token_prefs` | API 令牌 |
+| `jizhi_widget_prefs` | 小组件缓存、今日句子、用户设置（换行模式、颜色、字体、周期、保留条数、主题配置） |
+
+另有 `jizhi_prefs`（SharedPreferences）保存语言设置 —— 语言需要能被
+`attachBaseContext` 在 Activity 创建前同步读到，DataStore 是异步的，用不上。
+
+---
+
+## 后台任务
+
+`SentenceUpdateWorker`（`@HiltWorker`）负责周期更新：
+
+```
+doWork()
+  ├─ 有网 → 取令牌 → 请求 /sentence → 写小组件缓存 → 写 Room 历史 → 裁剪 → 刷新小组件
+  └─ 无网 → 从 Room 随机取一条 → 写小组件缓存 → 刷新小组件
+            └─ 也没有 → 重试 3 次后失败
+```
+
+- 周期由用户在设置页决定，范围 15 分钟 ~ 1 天，或「永不自动更新」。
+  **换算必须按分钟**（`(hours * 60).coerceAtLeast(15)`）——
+  直接取整小时会让 0.25h 变成 0 小时，触发 `IllegalArgumentException`。
+- 定时任务会反复拉到同一句，写库前同样要带回旧行的 `createdAt` 与 `isFavorite`。
+- Worker 与 App 内拉取共用 `data.toDomain()` 映射 ——
+  否则 Worker 写入的朝代带「代」字（【宋代】）而 App 内拉的是【宋】，
+  同一首诗在历史列表里会显示两种写法。
+
+---
+
+## 导航
+
+单 Activity（`MainActivity`，`launchMode="singleTask"`）+ Compose Navigation。
+
+| 路由 | 参数 | 页面 |
+|------|------|------|
+| `main` | — | 主屏 |
+| `history` | — | 历史页 |
+| `detail/{sentenceId}` | 诗句 id | 详情页 |
+| `setting` | — | 设置页 |
+| `custom_theme` | — | 自定义主题（四槽位卡片） |
+| `color_picker/{slot}` | 槽位标识 | 取色器 |
+
+路由字符串只由 `NavRoutes` 产生，参数一律经 `Uri.encode` 转义、读取时 `Uri.decode` 解回。
+原先 `detailRoute(sentenceId)` 直接把 id 拼进路径，id 里一旦出现斜杠、空格或 `&`，
+拼出来的就是错误路由 —— 而这种错误要到运行时点击时才暴露。
+
+`CustomThemeViewModel` 的作用域覆盖整个导航图（在 `JiZhiNavGraph` 顶层取 `hiltViewModel()`）：
+若在各自的 composable 内取，会解析到所在 back stack entry 的 ViewModelStore，
+选色页与槽位页将拿到不同实例，选中的颜色会丢。
+
+---
+
+## 语言切换
+
+应用主题是 `android:Theme.Material.Light.NoActionBar`（非 AppCompat），
+`MainActivity` 继承 `ComponentActivity`，因此 `AppCompatDelegate.setApplicationLocales` 从不生效。
+
+实际生效路径是：`attachBaseContext` 里按设置包装 locale，
+设置页改语言后发 `SettingSideEffect.RecreateActivity` 重建 Activity。
+（`MainActivity.onResume` 里的 `recreate()` 只在切后台再回来时触发，
+设置页与其它页面同属一个 Activity，不会重新走 `onResume`。）
+
+---
+
+## 错误处理
+
+- 仓库层用 `Result<T>` 包装可能失败的操作。
+- `SentenceRequestException` 只携带服务端原始错误信息，**不含本地化文案** ——
+  面向用户的错误提示由 app 层按当前语言给出。
+- 网络异常捕获后返回 `Result.failure`，由 ViewModel 转成 `LoadFailed` 意图，
+  页面展示本地化文案（服务端有原因时优先透传服务端原文）。
+
+---
+
+## 质量保障
+
+| 手段 | 作用 | 命令 |
+|------|------|------|
+| 单元测试 | 纯逻辑与状态机 | `./gradlew :core:model:test :core:data:testDebugUnitTest :app:testDebugUnitTest` |
+| Compose UI 测试 | 真实渲染与交互 | `./gradlew connectedDebugAndroidTest` |
+| detekt | 静态检查，存量问题入 baseline，只阻断新增 | `./gradlew detekt` |
+| Roborazzi | 视觉回归，比对 `app/src/test/screenshots/` 的基线图 | `./gradlew verifyRoborazziDebug` |
+| Android Lint | 资源与 API 使用 | `./gradlew lintDebug` |
+
+各模块的 detekt baseline 位于 `<module>/config/detekt/baseline.xml`（app 27 条、core:data 13 条、
+core:model 2 条），存量欠账被逐条记下来，随重构逐步消除。
+
+---
+
+## 第三方库
 
 | 库 | 用途 | 版本 |
-|---|---|---|
-| **Jetpack Compose** | 声明式 UI 框架 | 2024.06.00 |
-| **Hilt** | 依赖注入 | 2.51.1 |
-| **Room** | 本地数据库 | 2.6.1 |
-| **Retrofit** | 网络请求 | 2.11.0 |
-| **WorkManager** | 后台任务调度 | 2.9.0 |
-| **App Startup** | 应用启动优化 | 1.1.1 |
-| **Kotlin Coroutines** | 异步编程 | 1.8.1 |
-| **Material 3** | Material Design 组件 | 1.12.0 |
-| **OkHttp** | HTTP 客户端 | 4.12.0 |
-| **Gson** | JSON 解析 | 2.11.0 |
+|----|------|------|
+| **Kotlin** | 语言 | 2.4.21 |
+| **Jetpack Compose** | 声明式 UI | BOM 2026.12.00 |
+| **Material** | Material 3 组件与 HCT 色彩算法 | 1.14.0 |
+| **Navigation Compose** | 单 Activity 导航 | 2.10.2 |
+| **Hilt** | 依赖注入 | 2.61 |
+| **Room** | 本地数据库 | 2.8.5 |
+| **DataStore** | 设置与缓存 | 1.3.0 |
+| **Retrofit / OkHttp** | 网络 | 2.12.0 / 4.12.1 |
+| **kotlinx.serialization** | JSON | 1.13.0 |
+| **WorkManager** | 后台任务 | 2.12.0 |
+| **Glance** | 桌面小组件 | 1.2.0 |
+| **Coroutines** | 异步 | 1.11.0 |
+| **detekt** | 静态检查 | 1.23.8 |
+| **Roborazzi** | 截图测试 | 1.81.0 |
+| **Robolectric** | JVM 上的 Android 运行时 | 4.15.1 |
+| **Turbine** | Flow 断言 | 1.2.1 |
 
 ---
 
@@ -271,40 +402,75 @@ val typeface = FontOptions.getTypeface(context, fontOption)
 
 | 端点 | 方法 | 用途 |
 |------|------|------|
-| `/token` | GET | 获取用户令牌 |
+| `/token` | GET | 获取用户令牌（以 `X-User-Token` 请求头携带） |
 | `/sentence` | GET | 获取每日诗句 |
 
-### 令牌管理
-- 自动获取和刷新令牌
-- 令牌本地缓存（SharedPreferences）
-- 无效令牌自动重新获取
+> 该接口按日返回同一首诗句，因此「换一句」走的是本地历史而非重新请求。
+
+### 响应结构
+
+```kotlin
+SentenceResponse(
+    status: String,           // "success" | 其他
+    data: SentenceData?,
+    token: String,
+    errCode: Int?,
+    errMessage: String?
+)
+
+SentenceData(
+    id: String,
+    content: String,          // 精选短句（单行）
+    popularity: Int,
+    origin: SentenceOrigin?,  // 完整诗词信息
+    matchTags: List<String>?,
+    recommendedReason: String,
+    cacheAt: String
+)
+
+SentenceOrigin(
+    title: String,           // 如「好事近·帘外五更风」
+    dynasty: String,          // 如「清代」
+    author: String,
+    content: List<String>?,  // 原文（逐句）
+    translate: List<String>? // 翻译
+)
+```
+
+DTO 统一用 kotlinx.serialization（`@Serializable`），字段名与 JSON key 一致，**不需要** `@SerialName`。
+`Json` 配置 `ignoreUnknownKeys = true`：接口新增字段不应导致解析失败。
 
 ---
 
 ## 关键设计决策
 
-### 1. 小组件无法使用 Hilt
+### 1. 领域模型下沉到 core:model
 
-`SentenceWidgetProvider` 继承自 `AppWidgetProvider`，由系统实例化，无法使用 Hilt 注入。解决方案：使用 `JiZhiDatabase.getInstance()` 直接获取数据库单例。
+数据库实体 `SentenceEntity` 是**存储细节** —— 表结构、列名、序列化方式都会随存储方案变化。
+一旦它越过 core:data 的边界，UI 层就被绑死在 Room 的表结构上：改一列要动每一处 Composable，
+换存储方案更是要重写整个 app 层。因此在 core:model 定义纯 Kotlin 的 `Sentence`，
+映射只在 `SentenceMappers.kt` 与 `SentenceResponse.toDomain()` 里发生。
 
-### 2. 诗词/词牌智能检测
+### 2. 小组件无法使用 Hilt
 
-- 标题检测：识别词牌名格式（如"词牌名·标题"）
-- 内容检测：诗句每句字数相同，词句长短不一
-- 800+ 词牌名数据库，含常见变体
+`SentenceGlanceWidget` 继承自 `GlanceAppWidget`，由系统实例化。
+解决方案：直接取 `JiZhiDatabase.getInstance()` 与 `DefaultWidgetPreferences(context)` 单例，
+并让 Hilt 侧也提供同一实例，保证配置来源一致。
 
-### 3. 字体配置持久化
+### 3. 词牌名库放在资源里
 
-- 系统字体：通过 `SharedPreferences` 保存字体 ID
+词牌名是数据不是代码。放在 `core/model/src/main/resources/ci_titles.json`，
+运行时以 classpath 读取，清洗过程可由 `tools/build_ci_titles.py` 重现。
+`CiTitlesResourceTest` 断言零重复、必含 38 个高频词牌。
+
+### 4. 字体配置持久化
+
+- 系统字体：DataStore 保存字体 id
 - 自定义字体：字体文件复制到应用私有目录，保存路径
-- 运行时通过 `FontOptions.getTypeface()` 加载字体
+- 运行时通过 `FontOptions.getTypeface()` / `rememberAppFontFamily()` 加载
+- Glance 只支持系统字族，自定义 ttf 仅作用于 App 内
 
-### 4. 配置实时生效
+### 5. 配置实时生效
 
-设置变更后，通过广播刷新小组件，确保配置实时生效：
-
-```kotlin
-// 发送广播刷新小组件
-val intent = Intent(SentenceWidgetProvider.ACTION_UPDATE_ALL)
-context.sendBroadcast(intent)
-```
+设置变更后，App 内通过 `ThemeManager` 的 StateFlow 即时重绘；
+小组件则通过 `GlanceAppWidgetManager.getGlanceIds()` 逐个 `update()` 刷新。
