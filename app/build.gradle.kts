@@ -32,18 +32,34 @@ val releaseStoreFile = keystoreProps.getProperty("storeFile")
 
 // ========== 版本号计算 ==========
 
-// 计算 versionName：规则与 GitHub workflow Calculate next tag 相同
+// 计算 versionName：规则与 GitHub workflow Calculate next tag 相同。
+//
+// 不能用 `git describe`：远端 tag（v0.0.1 / 00.00.01）都指向 master
+// 这条独立历史线，与 main 没有共同祖先，describe 会失败并回退到 0.00.00。
+// 改为取所有 x.y.z（可带 v 前缀）tag 中版本号最大的一个，与历史线无关。
 val versionNameProvider = provider {
-    val lastTag = try {
-        ProcessBuilder("git", "describe", "--tags", "--abbrev=0")
+    val allTags = try {
+        ProcessBuilder("git", "tag", "--list")
             .directory(project.rootDir)
             .redirectErrorStream(true)
             .start()
-            .inputStream.bufferedReader().readText().trim()
-            .ifEmpty { "0.00.00" }
+            .inputStream.bufferedReader().readText()
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.matches(Regex("""v?\d+\.\d+\.\d+""")) }
+            .toList()
     } catch (e: Exception) {
-        "0.00.00"
+        emptyList()
     }
+
+    // 按数值比较 x.y.z，而不是字符串序（否则 0.0.9 > 0.0.10）
+    val lastTag = allTags.maxByOrNull { tag ->
+        val parts = tag.removePrefix("v").split(".")
+        val x = parts.getOrNull(0)?.toIntOrNull() ?: 0
+        val y = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        val z = parts.getOrNull(2)?.toIntOrNull() ?: 0
+        x * 10_000 + y * 100 + z
+    } ?: "0.00.00"
 
     // 仓库里同时存在 `v0.0.1` 和 `00.00.01` 两种 tag 写法，统一去掉 v 前缀，
     // 否则 `v1.2.3` 的主版本号会被 toIntOrNull() 解析成 0

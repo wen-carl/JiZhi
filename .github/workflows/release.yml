@@ -24,13 +24,20 @@ jobs:
           fetch-depth: 0
 
       # 2. 读取上一个 tag
-      #    仓库里同时存在 `v0.0.1` 和 `00.00.01` 两种写法，
-      #    计算下一个 tag 前必须去掉前缀 v，否则 `$((x + 1))` 会报
-      #    "integer expression expected" 并让主版本号永远无法进位。
+      #    不能用 `git describe`：远端 tag（v0.0.1 / 00.00.01）都指向
+      #    master 这条独立历史线，与 main 没有共同祖先，describe 会失败
+      #    并静默回退到 0.00.00，版本号于是永远停在 0.0.1。
+      #    改为取所有 x.y.z（可带 v 前缀）tag 中的最大版本，与历史线无关。
+      #    仓库里同时存在两种写法，计算前统一去掉 v 前缀。
       - name: Get last tag
         id: get_tag
         run: |
-          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "0.00.00")
+          LAST_TAG=$(git tag --list --sort=-version:refname \
+            | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' \
+            | head -n1)
+          if [ -z "$LAST_TAG" ]; then
+            LAST_TAG="0.00.00"
+          fi
           LAST_VERSION="${LAST_TAG#v}"
           echo "last_tag=$LAST_TAG" >> "$GITHUB_OUTPUT"
           echo "last_version=$LAST_VERSION" >> "$GITHUB_OUTPUT"
