@@ -16,8 +16,12 @@ jobs:
 
     steps:
     # 1. 检出代码仓库
+    #    fetch-depth: 0 —— versionName 由 `git describe --tags` 计算，
+    #    默认浅克隆拿不到 tag，版本号会静默退回 00.00.01
     - name: 检出代码仓库
       uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
 
     # 2. 配置 Java 17 (Temurin 发行版)
     - name: 配置 Java 环境
@@ -28,19 +32,24 @@ jobs:
         # 缓存 Gradle 依赖与 wrapper 分发，避免每次干净构建重复下载
         cache: gradle
 
-    # 3. 配置 Android SDK 36
+    # 3. 配置 Android SDK
+    #    注意：setup-android v3 的默认 packages 含已下线的 `tools`，
+    #    在新版 runner 上会让 sdkmanager 直接退出 1；v4 的默认值已修正。
+    #    这里仍显式声明 compileSdk 对应的平台与 build-tools，避免依赖隐式下载。
     - name: 配置 Android SDK
-      uses: android-actions/setup-android@v3
+      uses: android-actions/setup-android@v4
       with:
-        api-level: 36
+        packages: 'platform-tools platforms;android-37.2 build-tools;36.0.0'
 
     # 4. 执行 Gradle 构建 (Debug 版本)
     - name: 构建 Debug APK
       run: ./gradlew assembleDebug --stacktrace
 
     # 5. 运行单元测试
+    #    core:model 是纯 Kotlin JVM 模块，任务名是 test 而不是 testDebugUnitTest，
+    #    只跑 testDebugUnitTest 会漏掉它的 75 个纯逻辑测试
     - name: 运行单元测试
-      run: ./gradlew testDebugUnitTest --stacktrace
+      run: ./gradlew testDebugUnitTest :core:model:test --stacktrace
 
     # 6. 执行 lint 代码检查
     - name: 执行 Lint 检查
@@ -84,12 +93,13 @@ jobs:
         path: app/build/reports/
 
     # 9. 上传 lint 报告
+    #    AGP 产出的是 lint-results-debug.html/sarif/txt/xml，没有 lint-results/ 目录
     - name: 上传 Lint 报告
       if: always()
       uses: actions/upload-artifact@v4
       with:
         name: lint-reports
-        path: app/build/reports/lint-results/
+        path: app/build/reports/lint-results*
 
   # ============================================
   #  UI 测试：在无头模拟器上跑 connectedAndroidTest
@@ -113,10 +123,11 @@ jobs:
         cache: gradle
 
     # 3. 配置 Android SDK
+    #    ui-test 同样要编译 app，因此需要与 build job 一致的 SDK 平台
     - name: 配置 Android SDK
-      uses: android-actions/setup-android@v3
+      uses: android-actions/setup-android@v4
       with:
-        api-level: 34
+        packages: 'platform-tools platforms;android-37.2 build-tools;36.0.0'
 
     # 4. 启用 KVM 加速（否则模拟器慢到超时）
     - name: 启用 KVM 加速

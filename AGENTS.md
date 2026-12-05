@@ -298,7 +298,7 @@ Debug 构建始终使用 AGP 默认 debug 签名。
 | Workflow | 触发条件 | 用途 |
 |----------|----------|------|
 | `ci.yml` | push/PR to main/master/develop | 构建 + 单测 + lint + **detekt** + **视觉回归** + Release 构建 + UI 测试（无头模拟器） |
-| `release.yml` | push to master | 自动版本递增 + tag + release |
+| `release.yml` | push to main/master 或手动触发 | 自动版本递增 + tag + release |
 | `opencode.yml` | @opencode 提及 | AI 代码审查 |
 
 **非标准模式:**

@@ -45,7 +45,9 @@ val versionNameProvider = provider {
         "0.00.00"
     }
 
-    val parts = lastTag.split(".")
+    // 仓库里同时存在 `v0.0.1` 和 `00.00.01` 两种 tag 写法，统一去掉 v 前缀，
+    // 否则 `v1.2.3` 的主版本号会被 toIntOrNull() 解析成 0
+    val parts = lastTag.removePrefix("v").split(".")
     val x = parts.getOrNull(0)?.toIntOrNull() ?: 0
     val y = parts.getOrNull(1)?.toIntOrNull() ?: 0
     val z = parts.getOrNull(2)?.toIntOrNull() ?: 0
@@ -152,6 +154,11 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Robolectric 的 native runtime（Skia / SQLite）按沙箱类加载器加载；
+            // 同一个 JVM 里跑多个测试类时，后创建的沙箱会复用已加载的 native 库，
+            // 偶发 UnsatisfiedLinkError（RenderNodeNatives / SQLiteConnectionNatives）。
+            // 每个测试类单独 fork 一个 JVM，隔离 native runtime 的加载状态。
+            all { it.forkEvery = 1 }
         }
     }
     sourceSets {
