@@ -235,6 +235,27 @@ async function main() {
         await new Promise((resolve) => setTimeout(resolve, 120));
       }
       window.scrollTo(0, 0);
+
+      // 逐张滚进视口，等它真的加载完再走。
+      // 快速滚一遍是不够的：Chrome 的懒加载按候选列表发请求，
+      // 一次猛跳会让某张图进了候选又被丢掉，请求始终没发出去，
+      // 之后它就永远停在「未加载」状态 —— 页面看着没事，检查却会误报。
+      for (const img of [...document.images]) {
+        img.scrollIntoView({ block: 'center' });
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        if (img.complete) {
+          continue;
+        }
+        await Promise.race([
+          new Promise((resolve) => {
+            img.addEventListener('load', resolve, { once: true });
+            img.addEventListener('error', resolve, { once: true });
+          }),
+          new Promise((resolve) => setTimeout(resolve, 5000))
+        ]);
+      }
+
+      window.scrollTo(0, 0);
       await Promise.all([...document.images].map((img) => img.decode().catch(() => {})));
     })()`);
 

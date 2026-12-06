@@ -295,7 +295,7 @@ ThemeSeeds(primary, secondary, tertiary, background)
 python3 -m http.server 8080 --directory site   # 本地预览
 python3 tools/check_site.py                    # 静态验收（路径、预算、PNG 尺寸、令牌）
 node tools/check_runtime.mjs                   # 无头 Chrome 运行时验收（交互、降级、320px）
-bash tools/capture_screenshots.sh              # 从模拟器重采六张真机截图
+bash tools/capture_screenshots.sh              # 从模拟器重采八张真机截图
 ```
 
 ### 签名配置

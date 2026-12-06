@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 从 Android 模拟器采集介绍页用的六张真机截图。
+# 从 Android 模拟器采集介绍页用的八张真机截图。
 #
 # 前置条件：
 #   - 已启动一台 1080x2400 的模拟器（默认 jizhi_api37，可用 AVD=... 覆盖）
-#   - 已安装 debug 包（脚本会自动查找 app/build/outputs/apk/debug/*.apk 并安装）
+#   - 已构建 debug 包（脚本会自动查找 app/build/outputs/apk/debug/*.apk 并安装）
 #
 # 用法：bash tools/capture_screenshots.sh
 set -euo pipefail
@@ -15,6 +15,9 @@ PKG="com.jizhi.debug"
 ACTIVITY="$PKG/com.jizhi.ui.main.MainActivity"
 AVD="${AVD:-jizhi_api37}"
 UI_XML="$TMP/ui.xml"
+
+# 截图用哪套配色。改这里就能整批换色 —— 站点上的截图与文案都按它来描述。
+PALETTE="${PALETTE:-竹青}"
 
 mkdir -p "$OUT" "$TMP"
 
@@ -136,7 +139,7 @@ wait_focus() {
   die "应用没有进入前台（$PKG）"
 }
 
-# 底部弹层默认只露出上半截，向上拖动把手才能看到最后的「自定义」入口。
+# 底部弹层默认只露出上半截，向上拖动手柄才能看到最后的「自定义」入口。
 expand_sheet() {
   dump
   local handle
@@ -155,9 +158,17 @@ for node in ET.parse(sys.argv[1]).iter("node"):
 sys.exit(3)
 PY
 )" || return 0
-  # shellcheck disable=SC2086
-  adb_ shell input swipe $handle 540 400 800
+  local x y
+  read -r x y <<< "$handle"
+  # 向上拖 560px：半展开的弹层会升到全展开，末行的「以当前配色为基础自定义」才露出来
+  adb_ shell input swipe "$x" "$y" "$x" "$((y - 560))" 400
   sleep 1.5
+}
+
+# 设置页是一整页可滚动的长列表，「关于」在最后一组。
+scroll_settings_down() {
+  adb_ shell input swipe 540 1800 540 900 300
+  sleep 1.2
 }
 
 shot() {
@@ -189,6 +200,10 @@ restart_app() {
   wait_for_poem
 }
 
+# 往本地历史写入五条真实诗词。
+#
+# 只替换主库文件，**不写 -wal**：设备上还留着旧 WAL 的话，
+# SQLite 打开时会把 WAL 里的旧页盖回来，种子数据就凭空消失了。
 seed_history() {
   say "向本地历史写入五条真实诗词"
   adb_ shell am force-stop "$PKG"
@@ -215,15 +230,15 @@ import time
 db = sqlite3.connect(sys.argv[1])
 rows = [
     ("seed-jingyesi", "床前明月光，疑是地上霜。", ["床前明月光，疑是地上霜。", "举头望明月，低头思故乡。"],
-     "静夜思", "唐代", "李白"),
+     "静夜思", "唐", "李白"),
     ("seed-chunxiao", "春眠不觉晓，处处闻啼鸟。", ["春眠不觉晓，处处闻啼鸟。", "夜来风雨声，花落知多少。"],
-     "春晓", "唐代", "孟浩然"),
+     "春晓", "唐", "孟浩然"),
     ("seed-dengguequelou", "白日依山尽，黄河入海流。", ["白日依山尽，黄河入海流。", "欲穷千里目，更上一层楼。"],
-     "登鹳雀楼", "唐代", "王之涣"),
-    ("seed-jiangxue", "孤舟蓑笠翁，独钓寒江雪。", ["千山鸟飞绝，万径人踪灭。", "孤舟蓑笠翁，独钓寒江雪。"],
-     "江雪", "唐代", "柳宗元"),
+     "登鹳雀楼", "唐", "王之涣"),
+    ("seed-jiangxue", "千山鸟飞绝，万径人踪灭。", ["千山鸟飞绝，万径人踪灭。", "孤舟蓑笠翁，独钓寒江雪。"],
+     "江雪", "唐", "柳宗元"),
     ("seed-shanjuqiuming", "空山新雨后，天气晚来秋。", ["空山新雨后，天气晚来秋。", "明月松间照，清泉石上流。"],
-     "山居秋暝", "唐代", "王维"),
+     "山居秋暝", "唐", "王维"),
 ]
 now = int(time.time() * 1000)
 for index, (sid, content, origin, title, dynasty, author) in enumerate(rows):
@@ -232,20 +247,23 @@ for index, (sid, content, origin, title, dynasty, author) in enumerate(rows):
         " title, dynasty, author, matchTags, recommendedReason, cacheAt, createdAt, isFavorite)"
         " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (sid, content, json.dumps(origin, ensure_ascii=False), "[]", 90 - index,
-         title, dynasty, author, "", "经典诗词", "", now - index * 3_600_000, 0),
+         title, dynasty, author, "", "经典诗词", "", now - index * 3_600_000,
+         # 留一条收藏：历史页要能看出「已喜欢」与「未喜欢」两种状态
+         1 if sid == "seed-jingyesi" else 0),
     )
 db.commit()
 db.close()
 PY
 
-  adb_ shell "run-as $PKG sh -c 'cat > databases/jizhi_database.db'" < "$dir/jizhi_database.db"
+  # 旧 WAL 必须先删掉，否则它会把种子数据盖回去
   adb_ shell "run-as $PKG rm -f databases/jizhi_database.db-wal databases/jizhi_database.db-shm"
+  adb_ shell "run-as $PKG sh -c 'cat > databases/jizhi_database.db'" < "$dir/jizhi_database.db"
   say "历史数据已写入"
 }
 
 configure_device() {
   adb_ shell settings put global hide_error_dialogs 1
-  adb_ shell settings put global policy_control immersive.full=*
+  adb_ shell settings put global policy_control 'immersive.full=*'
   adb_ shell settings put system screen_off_timeout 2147483647
   adb_ shell wm size 1080x2400
   adb_ shell wm density 420
@@ -254,13 +272,12 @@ configure_device() {
 }
 
 ensure_app() {
-  if ! adb_ shell pm list packages | grep -q "^package:$PKG$"; then
-    local apk
-    apk="$(ls -t "$ROOT"/app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1 || true)"
-    [ -n "$apk" ] || die "找不到 debug APK，请先运行 ./gradlew assembleDebug"
-    say "安装 $apk"
-    adb_ install -r "$apk" >/dev/null
-  fi
+  # 每次都装最新的 debug 包 —— 留着旧包的话，截出来的是上一版的界面
+  local apk
+  apk="$(ls -t "$ROOT"/app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1 || true)"
+  [ -n "$apk" ] || die "找不到 debug APK，请先运行 ./gradlew assembleDebug"
+  say "安装 $(basename "$apk")"
+  adb_ install -r "$apk" >/dev/null
 
   if ! adb_ shell "run-as $PKG cat shared_prefs/jizhi_prefs.xml" 2>/dev/null | grep -q "language_setting"; then
     say "把应用语言固定为中文"
@@ -272,6 +289,16 @@ ensure_app() {
   fi
 }
 
+# 切到指定配色 —— 截图必须固定配色，否则每次跑出来的颜色都不一样。
+select_palette() {
+  tap_text "设置"
+  tap_text "配色主题"
+  tap_text "$PALETTE"
+  dump
+  grep -q "$PALETTE" "$UI_XML" || die "配色切换失败：$PALETTE"
+  say "配色已切到 $PALETTE"
+}
+
 main() {
   ensure_emulator
   configure_device
@@ -279,6 +306,8 @@ main() {
   restart_app
   seed_history
   restart_app
+
+  # 首页、详情、历史共用同一首「今日诗词」—— 一次会话里拍完，别中途重启
   shot home-light
 
   tap_text "历史记录"
@@ -297,6 +326,24 @@ main() {
   sleep 2
 
   tap_text "设置"
+  sleep 1
+  dump
+  assert_clean "设置"
+  shot settings
+
+  select_palette
+
+  # 「关于几枝」在设置页最底下的分组里
+  scroll_settings_down
+  scroll_settings_down
+  tap_text "关于几枝"
+  sleep 1
+  dump
+  assert_clean "关于"
+  shot about
+  adb_ shell input keyevent KEYCODE_BACK
+  sleep 2
+
   tap_text "配色主题"
   expand_sheet
   tap_text "以当前配色为基础自定义"
@@ -311,12 +358,24 @@ main() {
   assert_clean "取色器"
   shot picker
 
-  adb_ shell am force-stop "$PKG"
-  adb_ shell cmd uimode night yes
+  # 深色模式走应用内的「常暗」，而不是改系统深浅色：
+  # 改系统要重启应用，重启会重新拉一次今日诗词，首页两张图就成两首诗了
+  adb_ shell input keyevent KEYCODE_BACK
+  sleep 1
+  adb_ shell input keyevent KEYCODE_BACK
+  sleep 1
+  tap_text "设置"
+  tap_text "常暗"
+  adb_ shell input keyevent KEYCODE_BACK
   sleep 2
-  restart_app
+  dump
+  assert_clean "深色首页"
   shot home-dark
-  adb_ shell cmd uimode night no
+
+  # 收尾：把亮暗模式放回「跟随系统」
+  tap_text "设置"
+  tap_text "跟随系统"
+  adb_ shell input keyevent KEYCODE_BACK
 
   say "完成：$OUT"
 }

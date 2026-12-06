@@ -41,7 +41,7 @@
       <div class="hero-visual">
         <span class="hero-poem" aria-hidden="true">帘外五更风，消受晓寒时节。</span>
         <div class="phone">
-          <img src="assets/shot-home-light.png" width="1080" height="2400" alt="几枝首页：青花瓷配色下的一句今日诗词，下面是作者与朝代">
+          <img src="assets/shot-home-light.png" width="1080" height="2400" alt="几枝首页：竹青配色下的一句今日诗词，下面是作者与朝代">
         </div>
       </div>
     </section>
@@ -113,20 +113,28 @@
 
       <div class="shots">
         <figure>
-          <img src="assets/shot-detail.png" width="1080" height="2400" loading="lazy" decoding="async" alt="诗词详情页：完整原文、作者朝代与白话翻译">
-          <figcaption>诗词详情，含完整原文与翻译</figcaption>
+          <img src="assets/shot-home-dark.png" width="1080" height="2400" loading="lazy" decoding="async" alt="深色模式下的几枝首页">
+          <figcaption>深色模式，夜里读也不刺眼</figcaption>
         </figure>
         <figure>
-          <img src="assets/shot-history.png" width="1080" height="2400" loading="lazy" decoding="async" alt="历史记录页：按时间排列的读过的诗词">
+          <img src="assets/shot-detail.png" width="1080" height="2400" loading="lazy" decoding="async" alt="诗词详情页：整首原文逐句排开，今天那一句用绿色标出">
+          <figcaption>诗词详情，只高亮今天那一句</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/shot-history.png" width="1080" height="2400" loading="lazy" decoding="async" alt="历史记录页：按时间排列的读过的诗词，每条都能收藏或推送到小组件">
           <figcaption>历史记录，翻过的都留着</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/shot-settings.png" width="1080" height="2400" loading="lazy" decoding="async" alt="设置页：亮暗模式、配色主题、应用字体、诗词换行与小组件选项">
+          <figcaption>设置页，外观与阅读都在一屏里</figcaption>
         </figure>
         <figure>
           <img src="assets/shot-custom-theme.png" width="1080" height="2400" loading="lazy" decoding="async" alt="自定义主题页：主色、次色、第三色、背景四个基础色槽位">
           <figcaption>四个基础色，决定整套配色</figcaption>
         </figure>
         <figure>
-          <img src="assets/shot-home-dark.png" width="1080" height="2400" loading="lazy" decoding="async" alt="深色模式下的几枝首页">
-          <figcaption>深色模式，夜里读也不刺眼</figcaption>
+          <img src="assets/shot-about.png" width="1080" height="2400" loading="lazy" decoding="async" alt="关于页：应用图标、版本号、源码与开源许可链接">
+          <figcaption>关于页，版本与许可都在这儿</figcaption>
         </figure>
       </div>
     </section>
@@ -144,13 +152,13 @@
           <div class="palette-list" role="group" aria-label="传统色预设">
             <button type="button" class="swatch" data-palette="qinghua" aria-pressed="false"><span class="chip" style="--chip:#1E5AA8"></span>青花瓷</button>
             <button type="button" class="swatch" data-palette="yanzhi" aria-pressed="false"><span class="chip" style="--chip:#9D2933"></span>胭脂</button>
-            <button type="button" class="swatch" data-palette="zhuansha" aria-pressed="true"><span class="chip" style="--chip:#C1352A"></span>朱砂</button>
-            <button type="button" class="swatch" data-palette="zhuqing" aria-pressed="false"><span class="chip" style="--chip:#3B7A57"></span>竹青</button>
+            <button type="button" class="swatch" data-palette="zhuansha" aria-pressed="false"><span class="chip" style="--chip:#C1352A"></span>朱砂</button>
+            <button type="button" class="swatch" data-palette="zhuqing" aria-pressed="true"><span class="chip" style="--chip:#3B7A57"></span>竹青</button>
             <button type="button" class="swatch" data-palette="dunhuang" aria-pressed="false"><span class="chip" style="--chip:#C56A2A"></span>敦煌</button>
             <button type="button" class="swatch" data-palette="qiuxiang" aria-pressed="false"><span class="chip" style="--chip:#8C7A3F"></span>秋香</button>
           </div>
 
-          <div class="preview-card" style="--pc-bg:#FBF4E8;--pc-ink:#1C1B19;--pc-accent:#C1352A;--pc-1:#C1352A;--pc-2:#E05A47;--pc-3:#F0A08A;--pc-4:#FBF4E8">
+          <div class="preview-card" style="--pc-bg:#F1F6F2;--pc-ink:#1C1B19;--pc-accent:#3B7A57;--pc-1:#3B7A57;--pc-2:#5E9C73;--pc-3:#A8C9A0;--pc-4:#F1F6F2">
             <p class="preview-poem">山中何事？<br>松花酿酒，春水煎茶。</p>
             <cite>张可久《人月圆·山中书事》</cite>
             <div class="preview-swatches" aria-hidden="true">
@@ -160,14 +168,15 @@
         </div>
 
         <figure class="theme-shot">
-          <img src="assets/shot-custom-theme.png" width="1080" height="2400" loading="lazy" decoding="async" alt="几枝的自定义主题页：四个基础色槽位各自显示当前颜色">
-          <figcaption>自定义主题：改一个基础色，整套配色跟着重算。</figcaption>
+          <img src="assets/shot-picker.png" width="1080" height="2400" loading="lazy" decoding="async" alt="几枝的取色器：六个色相各四档的色盘，下方是胭脂、朱砂、竹青等带名字的传统色">
+          <figcaption>取色器：几百个色块，胭脂、朱砂、竹青都标了名。</figcaption>
         </figure>
       </div>
 
       <ul class="detail-points">
         <li><strong>跟随壁纸</strong><span>Android 12 起，可直接取系统壁纸配色。</span></li>
         <li><strong>亮暗同时成立</strong><span>一套基础色，亮色与深色两套配色一起生成。</span></li>
+        <li><strong>传统色名</strong><span>取色器里胭脂、朱砂、竹青都有名字，不必对着色块猜。</span></li>
         <li><strong>离线可读</strong><span>没有网络时，历史里的诗词照样翻。</span></li>
       </ul>
     </section>

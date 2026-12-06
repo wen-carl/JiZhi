@@ -118,30 +118,41 @@ site/
     ├── shot-home-dark.png
     ├── shot-detail.png
     ├── shot-history.png
+    ├── shot-settings.png
+    ├── shot-about.png
     ├── shot-custom-theme.png
     └── shot-picker.png
 .github/workflows/pages.yml      # 构建 → upload-pages-artifact → deploy-pages
 LICENSE                          # Apache-2.0 全文
 ```
 
-图片统一 1080×2400（沉浸模式整屏），保留 PNG，单张 ≤ 400KB，总资源 < 2MB。
+图片统一 1080×2400（沉浸模式整屏），保留 PNG，单张 ≤ 420KB，总资源 < 2MB。
 
 ### 截图清单与采集
 
-在 `jizhi_api37` 模拟器上安装最新 debug 包，逐屏用 `adb exec-out screencap -p` 采集：
+在 `jizhi_api37` 模拟器上安装最新 debug 包，逐屏用 `adb exec-out screencap -p` 采集。
+采集脚本是 `tools/capture_screenshots.sh`；配色由脚本顶部的 `PALETTE` 变量决定
+（默认「竹青」），站点的截图与文案都按它来描述。
 
 | 文件 | 页面 | 状态 |
 |---|---|---|
-| shot-home-light.png | 首页 | 默认青花瓷配色，浅色中文界面 |
-| shot-home-dark.png | 首页 | 深色模式 |
-| shot-detail.png | 详情 | 完整诗词 + 翻译 |
-| shot-history.png | 历史 | 有六条左右记录 |
-| shot-custom-theme.png | 自定义主题 | 四个种子色槽位（App 的预设选择器是纯文字列表，不显示色块） |
-| shot-picker.png | 取色器 | 色盘 |
+| shot-home-light.png | 首页 | 竹青配色，浅色中文界面 |
+| shot-home-dark.png | 首页 | 深色模式（走应用内「常暗」，不重启应用） |
+| shot-detail.png | 详情 | 完整诗词，今日那一句高亮 |
+| shot-history.png | 历史 | 五条左右记录，其中一条已收藏 |
+| shot-settings.png | 设置 | 外观与阅读 / 小组件 / 数据与语言 / 关于，四个分组 |
+| shot-about.png | 关于 | 应用图标、版本号、源码与开源许可 |
+| shot-custom-theme.png | 自定义主题 | 四个种子色槽位，预设选择器带色块 |
+| shot-picker.png | 取色器 | 色相 × 四档色盘 + 传统色名 |
 
 历史列表在全新模拟器上只有一条，采集前用 `run-as` 把本地 Room 库拉到电脑，
 用 Python `sqlite3` 插入几条真实古诗词记录再推回（App 已停止），让截图里的历史页
-有内容可看。采集后检查每张图：无弹窗、无加载态、无键盘、文字完整。不合格就重采。
+有内容可看。**推回前先删掉设备上的 `-wal` 与 `-shm`**：旧 WAL 里的页会把刚写入的
+种子数据盖回去，表现为「插进去了但界面里没有」。
+
+同一批截图里的首页、详情、历史必须是同一首「今日诗词」——一次会话里拍完，
+中途不要重启应用（重启会重新拉一次诗）。深色模式也用应用内的「常暗」而不是改系统
+深浅色，原因同上。采集后检查每张图：无弹窗、无加载态、无键盘、文字完整。不合格就重采。
 
 ### 部署
 

@@ -60,6 +60,8 @@ keystore.properties
 .externalNativeBuild/
 .cxx/
 
+.playwright-mcp
+
 # Google Services (e.g. APIs or Firebase)
 google-services.json
 

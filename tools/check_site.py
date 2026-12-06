@@ -25,6 +25,8 @@ SHOTS = [
     "shot-home-dark.png",
     "shot-detail.png",
     "shot-history.png",
+    "shot-settings.png",
+    "shot-about.png",
     "shot-custom-theme.png",
     "shot-picker.png",
 ]
