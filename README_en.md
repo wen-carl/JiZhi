@@ -61,7 +61,7 @@ JiZhi (几枝) is an elegant Android poetry app that delivers a classic Chinese 
 | **Navigation** | Navigation Compose 2.10.2 (single Activity) |
 | **Dependency Injection** | Hilt 2.61 |
 | **Local Storage** | Room 2.8.5 + DataStore 1.3.0 |
-| **Networking** | Retrofit 2.12.0 + OkHttp 4.12.1 + kotlinx.serialization 1.13.0 |
+| **Networking** | Retrofit 3.0.0 + OkHttp 5.5.1 + kotlinx.serialization 1.13.0 |
 | **Background Tasks** | WorkManager 2.12.0 |
 | **Home Screen Widget** | Glance AppWidget 1.2.0 |
 | **Architecture** | MVI (State / Intent / SideEffect) with a pure reducer |
@@ -112,8 +112,9 @@ JiZhi/
     ├── src/sharedTest/           Fakes shared by unit and instrumented tests
     ├── src/test/                 Unit tests + screenshot tests
     ├── src/androidTest/          Compose UI tests
-    └── src/test/screenshots/     Roborazzi baselines (6 images)
+    └── src/test/screenshots/     Roborazzi baselines (40 images)
 ├── config/detekt/                detekt config and per-module baselines
+├── buildSrc/                     Gradle convention plugins (single source for compile targets / static analysis)
 ├── tools/build_ci_titles.py      Ci-form database cleanup script
 └── docs/superpowers/             Design and plan documents (historical)
 ```
@@ -124,10 +125,10 @@ Dependencies flow one way: `app → core:data → core:model`.
 
 | Layer | Count | Command |
 |-------|-------|---------|
-| `core:model` unit tests (pure JVM, milliseconds) | 75 | `./gradlew :core:model:test` |
-| `core:data` unit tests (Room converters / migrations / JSON contract / palette derivation) | 22 | `./gradlew :core:data:testDebugUnitTest` |
-| `app` unit tests (ViewModel state machines / routing / theme config) | 50 | `./gradlew :app:testDebugUnitTest` |
-| Compose UI tests (device or emulator required) | 15 | `./gradlew connectedDebugAndroidTest` |
+| `core:model` unit tests (pure JVM, milliseconds) | 85 | `./gradlew :core:model:test` |
+| `core:data` unit tests (Room converters / migrations / JSON contract / palette derivation) | 38 | `./gradlew :core:data:testDebugUnitTest` |
+| `app` unit tests (ViewModel state machines / routing / theme config) | 124 | `./gradlew :app:testDebugUnitTest` |
+| Compose UI tests (device or emulator required) | 22 | `./gradlew connectedDebugAndroidTest` |
 
 ```bash
 # All unit tests
@@ -141,13 +142,30 @@ Dependencies flow one way: `app → core:data → core:model`.
 ./gradlew recordRoborazziDebug
 ```
 
+### Baseline Profile
+
+The profiles shipped by the AndroidX libraries are merged into the release
+APK automatically by AGP (`assets/dexopt/baseline.prof`). The app's **own**
+hot paths are collected by the `:baselineprofile` module through
+macrobenchmark:
+
+```bash
+./gradlew :app:generateBaselineProfile
+```
+
+This needs a **physical device** (or a rooted emulator) and a release
+signature — without `keystore.properties` the release build is unsigned and
+cannot be installed. The result is written to `app/src/release/generated/baselineProfiles/`;
+it holds expected values, so it is committed alongside the code.
+
 Unit tests cover: poem type detection, Ci-form database integrity, line-break rules,
 short-line highlighting, color parsing and palette completeness, WCAG contrast,
 update-interval conversion, Room type converters and the v1→v2 migration, API JSON contract,
 HCT palette derivation, every state transition of the five ViewModels, and route argument escaping.
 
 Visual regression covers the three picker components (palette grid / HSV picker / RGB editor)
-under both light and dark themes — 6 baselines stored in `app/src/test/screenshots/`.
+under both light and dark themes, plus baselines for the settings and about pages —
+40 baselines in total, stored in `app/src/test/screenshots/`.
 
 ## Getting Started
 
@@ -212,6 +230,22 @@ Issues and Pull Requests are welcome!
 3. Commit your changes (`git commit -m 'Add xxx'`)
 4. Push to the branch (`git push origin feature/xxx`)
 5. Create a Pull Request
+
+### After changing dependencies
+
+The project enables Gradle dependency verification
+(`gradle/verification-metadata.xml`, plus one for buildSrc), so every
+build checks the SHA-256 of each artifact. After adding or upgrading a
+dependency, regenerate the metadata — otherwise the build fails with
+"Dependency verification failed":
+
+```bash
+./gradlew --write-verification-metadata sha256 :app:assembleDebug
+./gradlew -p buildSrc --write-verification-metadata sha256 build
+```
+
+Commit the regenerated files — they hold the expected checksums, they are
+not build intermediates.
 
 ## License
 

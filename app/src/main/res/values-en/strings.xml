@@ -5,11 +5,9 @@
 
     <!-- ==================== Language Settings ==================== -->
     <string name="language_setting">Language</string>
-    <string name="language_system">System Default</string>
+    <string name="language_system">System</string>
     <string name="language_chinese">中文</string>
     <string name="language_english">English</string>
-    <string name="language_select">Select Language</string>
-    <string name="language_changed">Language changed. Restart app to apply.</string>
 
     <!-- ==================== Main Screen ==================== -->
     <string name="app_bar_title">Daily Poetry</string>
@@ -44,7 +42,6 @@
     <string name="favorite_add">Favorite</string>
     <string name="favorite_already">Favorited</string>
     <string name="favorite_remove">Remove Favorite</string>
-    <string name="favorite_removed">Remove Favorite</string>
     <string name="update_to_widget">Update to Widget</string>
 
     <!-- ==================== Delete Action ==================== -->
@@ -62,7 +59,6 @@
     <string name="widget_update_interval">Widget Update Interval</string>
     <string name="history_keep_count">History Keep Count</string>
     <string name="select_keep_count">Select Keep Count</string>
-    <string name="line_break_mode">Line Break Mode</string>
     <string name="line_break_poem_display">Poetry Line Break</string>
     <string name="app_font">App Font</string>
     <string name="widget_background_color">Widget Background Color</string>
@@ -70,17 +66,15 @@
 
     <!-- Selector Titles -->
     <string name="select_interval">Select Update Interval</string>
-    <string name="select_line_break">Select Line Break Mode</string>
     <string name="select_color">Select Color</string>
     <string name="select_background_color">Select Background Color</string>
     <string name="select_font">Select Font</string>
+    <string name="select_font_empty">No fonts available</string>
 
     <!-- Custom Color -->
     <string name="custom_color">Custom Color</string>
-    <string name="custom_color_hint">Enter ARGB format color value</string>
     <string name="custom_color_hint_full">Enter ARGB format (e.g., #80000000)</string>
     <string name="color_value">Color Value</string>
-    <string name="preview_label">Preview:</string>
     <string name="confirm_button">OK</string>
     <string name="color_format_error">Invalid format. Please enter #AARRGGBB or RRGGBB format</string>
 
@@ -89,17 +83,10 @@
     <string name="add_custom_font_desc">Select .ttf or .otf font file</string>
     <string name="custom_font_hint">Note: Custom font will apply to the entire app including home, detail, history, and widget.</string>
     <string name="select_font_file">Select font file (.ttf or .otf)</string>
-    <string name="select_file">Select File</string>
 
     <!-- ==================== Widget Configuration ==================== -->
-    <string name="widget_config_title">Widget Configuration</string>
-    <string name="widget_config_description">Tap widget to open configuration</string>
-    <string name="widget_config_save">Save Configuration</string>
-    <string name="widget_selected">Selected</string>
 
     <!-- ==================== Error Messages ==================== -->
-    <string name="error_network">Network error. Please check your connection.</string>
-    <string name="error_unknown">An unknown error occurred</string>
     <string name="error_load_failed">Failed to load</string>
     <string name="error_invalid_id">Invalid poem ID</string>
     <string name="error_not_found">Poem not found</string>
@@ -108,22 +95,17 @@
     <string name="error_load_history_failed">Failed to load history: %1$s</string>
     <string name="error_delete_failed">Failed to delete: %1$s</string>
     <string name="error_clear_failed">Failed to clear: %1$s</string>
-    <string name="error_widget_no_data">Widget has no data</string>
     <string name="error_widget_update_failed">Failed to update widget</string>
     <string name="error_no_data">No history yet</string>
-    <string name="error_fetch_failed">Failed to fetch data</string>
     <string name="error_network_request_failed">Network request failed</string>
-    <string name="error_api_failed">API request failed</string>
 
     <!-- ==================== Widget ==================== -->
     <string name="widget_description">Display inspiring sentences on your home screen</string>
     <string name="widget_label">Sentence Widget</string>
-    <string name="widget_empty_message">Keep going today! You can do it!</string>
 
     <!-- ==================== Default Values ==================== -->
     <string name="default_sentence">Keep going today! You can do it!</string>
     <string name="default_title">Poetry</string>
-    <string name="default_author">[Unknown]</string>
     <string name="default_dynasty_author">[Unknown]</string>
     <!-- Dynasty / author of the default sentence (shown when the widget has no data) -->
     <string name="default_sentence_title">Motivational</string>
@@ -154,8 +136,37 @@
     <string name="line_break_auto">Smart Punctuation</string>
     <string name="line_break_force">Force Punctuation</string>
     <string name="line_break_default_desc">Follow system default rules</string>
-    <string name="line_break_auto_desc">Wrap at 「。」 or 「，」 when line is full</string>
-    <string name="line_break_force_desc">Force wrap after 「，」 (not after 「。」)</string>
+    <string name="line_break_auto_desc">Wrap at the nearest punctuation when the line is full</string>
+    <string name="line_break_force_desc">Always wrap after punctuation, regardless of line width</string>
+
+    <!-- ==================== Setting Categories ==================== -->
+    <string name="setting_category_appearance">Appearance &amp; Reading</string>
+    <string name="setting_category_widget">Widget</string>
+    <string name="setting_category_data">Data &amp; Language</string>
+    <string name="setting_category_about">About</string>
+    <string name="setting_category_about_status">Version %1$s</string>
+
+    <!-- ==================== Setting item descriptions ==================== -->
+    <string name="setting_desc_theme_palette">Six traditional Chinese palettes, or follow wallpaper</string>
+    <string name="setting_desc_app_font">Applies to interface text and poem body</string>
+    <string name="setting_desc_widget_interval">How often the widget refreshes</string>
+    <string name="about_app_title">About Jizhi</string>
+
+    <!-- ==================== About ==================== -->
+    <string name="about_title">About</string>
+    <string name="about_group_links">Links</string>
+    <string name="about_intro">JiZhi is a quiet poetry app: one curated poem a day, with tune detection, history and traditional Chinese color themes.</string>
+    <string name="about_learn_more">Learn more</string>
+    <string name="about_source_code">Source code</string>
+    <string name="about_license">Open source license</string>
+    <string name="about_check_update">Check for updates</string>
+    <string name="about_privacy_statement">Free · No ads · No data collection</string>
+    <string name="about_version_format">Version %1$s · built on %2$s</string>
+    <string name="update_download">Download</string>
+    <string name="check_update_checking">Checking…</string>
+    <string name="check_update_latest">Up to date</string>
+    <string name="check_update_new_version">New version %1$s available</string>
+    <string name="check_update_failed">Check failed, please try again later</string>
 
     <!-- ==================== Background Color Options ==================== -->
     <string name="color_transparent">Transparent</string>
@@ -172,20 +183,8 @@
     <string name="color_semi_white">Semi-transparent White</string>
 
     <!-- ==================== Text Color Options ==================== -->
-    <string name="text_color_white">White</string>
-    <string name="text_color_black">Black</string>
-    <string name="text_color_light_gray">Light Gray</string>
-    <string name="text_color_dark_gray">Dark Gray</string>
-    <string name="text_color_light_red">Light Red</string>
-    <string name="text_color_light_blue">Light Blue</string>
-    <string name="text_color_light_green">Light Green</string>
-    <string name="text_color_gold">Gold</string>
 
     <!-- ==================== Widget Size Options ==================== -->
-    <string name="widget_size_small">Small - 1x1</string>
-    <string name="widget_size_medium">Medium - 2x2</string>
-    <string name="widget_size_large">Large - 2x4</string>
-    <string name="widget_size_extra_large">Extra Large - 3x4</string>
 
     <!-- ==================== Font Options ==================== -->
     <string name="font_default">System Default</string>
@@ -193,16 +192,15 @@
     <string name="font_serif">Serif</string>
     <string name="font_monospace">Monospace</string>
     <!-- Theme -->
-    <string name="appearance">Appearance</string>
     <string name="theme_mode">Light / Dark Mode</string>
     <string name="theme_palette">Color Theme</string>
-    <string name="theme_mode_follow_system">Follow System</string>
-    <string name="theme_mode_light">Always Light</string>
-    <string name="theme_mode_dark">Always Dark</string>
+    <string name="theme_mode_follow_system">System</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
     <string name="theme_palette_wallpaper">Follow Wallpaper</string>
     <string name="theme_palette_custom">Custom</string>
+    <string name="theme_palette_custom_desc">Your saved custom palette</string>
     <string name="theme_requires_android12">Requires Android 12+</string>
-    <string name="select_theme_mode">Select Light / Dark Mode</string>
     <string name="select_theme_palette">Select Color Theme</string>
     <string name="theme_edit_custom">Customize From Current</string>
     <string name="custom_theme_title">Custom Theme</string>
@@ -271,5 +269,24 @@
     <string name="tc_31">Moon White</string>
     <string name="tc_32">Pale Blue</string>
     <string name="tc_33">Celadon</string>
-    <string name="tc_34">Pale Blue</string>
+
+    <!-- Material base swatches: hue and lightness level, used to tell the 48 swatches apart -->
+    <string name="color_hue_0">Red</string>
+    <string name="color_hue_1">Orange</string>
+    <string name="color_hue_2">Yellow</string>
+    <string name="color_hue_3">Yellow Green</string>
+    <string name="color_hue_4">Green</string>
+    <string name="color_hue_5">Teal</string>
+    <string name="color_hue_6">Cyan</string>
+    <string name="color_hue_7">Sky Blue</string>
+    <string name="color_hue_8">Blue</string>
+    <string name="color_hue_9">Purple</string>
+    <string name="color_hue_10">Magenta</string>
+    <string name="color_hue_11">Rose</string>
+    <string name="color_level_0">Lightest</string>
+    <string name="color_level_1">Light</string>
+    <string name="color_level_2">Medium</string>
+    <string name="color_level_3">Dark</string>
+    <string name="material_color_name">%1$s · %2$s</string>
+    <string name="error_open_link_failed">Cannot open link</string>
 </resources>

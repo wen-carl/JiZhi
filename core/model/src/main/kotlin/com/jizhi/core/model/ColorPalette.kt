@@ -68,23 +68,32 @@ object ColorPalette {
     )
 
     /**
+     * 每个色相的 4 档（饱和度, 明度）
+     *
+     * 由淡到深：越靠前越浅。
+     */
+    private val LEVELS = listOf(
+        0.40f to 0.95f,
+        0.60f to 0.80f,
+        0.70f to 0.55f,
+        0.85f to 0.35f
+    )
+
+    /**
      * 生成 Material 基础色板
      *
      * 每个色相取 4 个饱和度/明度档位，共 48 个色块。
      */
-    val materialColors: List<Int> = buildList {
-        HUES.forEach { hue ->
-            // (饱和度, 明度)
-            addAll(
-                listOf(
-                    0.40f to 0.95f,
-                    0.60f to 0.80f,
-                    0.70f to 0.55f,
-                    0.85f to 0.35f
-                ).map { (sat, light) -> hslToArgb(hue, sat, light) }
-            )
+    val materialSwatches: List<MaterialSwatch> = buildList {
+        HUES.forEachIndexed { hueIndex, hue ->
+            LEVELS.forEachIndexed { levelIndex, (sat, light) ->
+                add(MaterialSwatch(hslToArgb(hue, sat, light), hueIndex, levelIndex))
+            }
         }
     }
+
+    /** Material 基础色板（仅色值） */
+    val materialColors: List<Int> = materialSwatches.map { it.color }
 
     /** 全部可选颜色 */
     val all: List<Int> = materialColors + traditionalColors.map { it.second }
@@ -147,3 +156,19 @@ object ColorPalette {
     fun hsl(hue: Double, saturation: Float, lightness: Float): Int =
         hslToArgb(hue, saturation, lightness)
 }
+
+/**
+ * Material 基础色块
+ *
+ * [hueIndex] 是 12 个色相里的第几个（0 红 … 11 玫红），
+ * [levelIndex] 是 4 个明度档里的第几档（0 最淡 … 3 最深）。
+ *
+ * 之所以把这两个序号带出来：48 个色块光看颜色分不出谁是谁，
+ * 读屏用户需要「红 · 淡」这样的名字才能定位。
+ * 显示名由 app 层按当前语言拼（core:model 是纯 JVM 模块，无法引用 R.string）。
+ */
+data class MaterialSwatch(
+    val color: Int,
+    val hueIndex: Int,
+    val levelIndex: Int
+)

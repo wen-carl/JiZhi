@@ -2,6 +2,7 @@ package com.jizhi.core.data.repo
 
 import com.jizhi.core.data.db.SentenceDao
 import com.jizhi.core.data.di.IoDispatcher
+import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.model.HistoryKeepCountOptions
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -21,6 +22,7 @@ import javax.inject.Singleton
 @Singleton
 class HistoryCleaner @Inject constructor(
     private val sentenceDao: SentenceDao,
+    private val widgetCache: WidgetCache,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) {
 
@@ -33,6 +35,7 @@ class HistoryCleaner @Inject constructor(
         val effective = HistoryKeepCountOptions.effectiveCount(keepCount)
         if (effective == Int.MAX_VALUE) return@withContext
 
-        sentenceDao.deleteOldData(effective)
+        // 当前诗不裁 —— 它的 createdAt 可能是旧的，但小组件与首页正指着它
+        sentenceDao.deleteOldData(effective, widgetCache.getCurrentSentenceId())
     }
 }

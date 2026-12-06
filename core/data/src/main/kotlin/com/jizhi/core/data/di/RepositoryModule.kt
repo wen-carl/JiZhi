@@ -2,6 +2,7 @@ package com.jizhi.core.data.di
 
 import android.content.Context
 import com.jizhi.core.data.db.SentenceDao
+import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.remote.JinrishiciApiService
 import com.jizhi.core.data.repo.DefaultSentenceRepository
 import com.jizhi.core.data.repo.SentenceRepository
@@ -30,8 +31,9 @@ object RepositoryModule {
         @ApplicationContext context: Context,
         sentenceDao: SentenceDao,
         apiService: JinrishiciApiService,
+        widgetCache: WidgetCache,
         @IoDispatcher ioDispatcher: CoroutineDispatcher
     ): SentenceRepository {
-        return DefaultSentenceRepository(context, sentenceDao, apiService, ioDispatcher)
+        return DefaultSentenceRepository(context, sentenceDao, apiService, widgetCache, ioDispatcher)
     }
 }

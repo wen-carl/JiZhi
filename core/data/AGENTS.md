@@ -23,11 +23,13 @@ core/data/src/main/kotlin/com/jizhi/core/data/
 │   ├── DataStoreManager.kt    # 全部读写入口
 │   ├── WidgetPreferences.kt   # 用户设置（接口）
 │   ├── DefaultWidgetPreferences.kt  # 用户设置（DataStore 实现）
-│   ├── WidgetCache.kt         # 小组件缓存与 Token
-│   └── WidgetCacheData.kt     # 小组件渲染的最小数据集
+│   ├── WidgetCache.kt         # 当前诗指针与 Token
+│   └── WidgetSnapshot.kt      # 小组件渲染的配置快照
 ├── remote/       # Retrofit
 │   ├── SentenceResponse.kt    # DTO（@Serializable）+ toDomain()
-│   └── JinrishiciApiService.kt
+│   ├── JinrishiciApiService.kt
+│   ├── GitHubReleaseApiService.kt  # 检查更新的 Release 接口 + Release/Asset DTO
+│   └── VersionComparator.kt   # 版本号比较与归一化
 ├── repo/         # 仓库
 │   ├── SentenceRepository.kt  # 接口
 │   ├── DefaultSentenceRepository.kt
@@ -54,9 +56,11 @@ core/data/src/main/kotlin/com/jizhi/core/data/
 | 本地缓存读写 | `prefs/DataStoreManager.kt` |
 | 用户设置（接口） | `prefs/WidgetPreferences.kt` |
 | 用户设置（实现） | `prefs/DefaultWidgetPreferences.kt` |
-| 小组件缓存 | `prefs/WidgetCache.kt` |
+| 当前诗指针 | `prefs/WidgetCache.kt` |
 | API 响应模型 | `remote/SentenceResponse.kt` |
 | Retrofit 接口 | `remote/JinrishiciApiService.kt` |
+| 检查更新的 Release 接口 | `remote/GitHubReleaseApiService.kt` |
+| 版本号比较 | `remote/VersionComparator.kt` |
 | 网络客户端配置 | `di/NetworkModule.kt` |
 | 仓库接口 | `repo/SentenceRepository.kt` |
 | 仓库实现 | `repo/DefaultSentenceRepository.kt` |
@@ -84,8 +88,10 @@ core/data/src/main/kotlin/com/jizhi/core/data/
 
 ### DataStore 缓存
 - 全部读写经 `DataStoreManager`，键名集中在该文件顶部
-- 小组件缓存与用户设置在同一个 `jizhi_widget_prefs` 文件
+- 当前诗指针与用户设置在同一个 `jizhi_widget_prefs` 文件
 - Token 单独放在 `jizhi_token_prefs`
+- **诗的正文与收藏状态只在 Room 里**，DataStore 只存「当前诗」的 id 指针 ——
+  小组件与首页都按这个指针去库里取，两边显示的自然是同一首
 
 ### API 错误处理
 - `SentenceResponse.status == "success"` 表示成功

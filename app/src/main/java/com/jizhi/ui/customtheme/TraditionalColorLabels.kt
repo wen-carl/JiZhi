@@ -45,7 +45,6 @@ private val TRADITIONAL_COLOR_KEYS: Map<String, Int> = mapOf(
     "tc_31" to R.string.tc_31,
     "tc_32" to R.string.tc_32,
     "tc_33" to R.string.tc_33,
-    "tc_34" to R.string.tc_34,
 )
 
 /**

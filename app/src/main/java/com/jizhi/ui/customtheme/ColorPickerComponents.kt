@@ -2,7 +2,6 @@ package com.jizhi.ui.customtheme
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -35,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import com.jizhi.R
 import com.jizhi.core.model.ColorPalette
 import com.jizhi.core.model.ColorParser
+import com.jizhi.ui.theme.AppShapes
+import com.jizhi.ui.theme.Spacing
 import kotlin.math.roundToInt
 
 /**
@@ -64,10 +66,15 @@ fun ColorGrid(
         columns = GridCells.Adaptive(minSize = 52.dp),
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
-        items(ColorPalette.materialColors) { color ->
-            ColorSwatch(color = color, selected = selected == color, onClick = { onSelect(color) })
+        items(ColorPalette.materialSwatches) { swatch ->
+            ColorSwatch(
+                color = swatch.color,
+                selected = selected == swatch.color,
+                onClick = { onSelect(swatch.color) },
+                accessibilityLabel = materialColorName(swatch.hueIndex, swatch.levelIndex)
+            )
         }
 
         items(ColorPalette.traditionalColors) { (nameKey, color) ->
@@ -83,18 +90,37 @@ fun ColorGrid(
 
 /**
  * 单个色块
+ *
+ * @param name 可见的名称（只有传统色有）—— 显示在色块下方
+ * @param accessibilityLabel 读屏名称。Material 基础色没有可见名称
+ *        （48 个色块各写一行字会把色盘撑爆），但读屏必须有名字，
+ *        否则用户只能听到「按钮」。
  */
 @Composable
 private fun ColorSwatch(
     color: Int,
     selected: Boolean,
     onClick: () -> Unit,
-    name: String? = null
+    name: String? = null,
+    accessibilityLabel: String? = null
 ) {
     // 有名称的色块下方显示名称 —— 否则「胭脂」与「朱砂」无从分辨
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.aspectRatio(1f)
+        modifier = Modifier
+            .aspectRatio(1f)
+            // 点击区放在整格上（≈52dp）而不是色块本身（≈32dp 高）：
+            // 触摸目标够大，读屏也能把它当作一个整体来念。
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = onClick
+            )
+            // 把下方的名称文本并进来 —— 否则读屏会先念一个无名按钮，
+            // 再单独念一遍名称，信息被拆成两段。
+            .semantics(mergeDescendants = true) {
+                contentDescription = accessibilityLabel ?: name ?: ""
+            }
     ) {
         Box(
             modifier = Modifier
@@ -109,8 +135,6 @@ private fun ColorSwatch(
                         Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
                     }
                 )
-                .clickable(onClick = onClick)
-                .semantics { contentDescription = name ?: "" }
         )
         if (name != null) {
             // 8 列网格的色块较窄，英文名（如 Ultramarine / Sandalwood）
@@ -176,9 +200,9 @@ fun HsvPicker(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(AppShapes.control)
                 .background(Color.Transparent)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppShapes.control),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -310,7 +334,7 @@ fun RgbEditor(
             fontFamily = FontFamily.Monospace
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Spacing.sm))
 
         // 每条通道用「黑 → 纯色」渐变，符合常见取色器习惯
         ChannelSlider(

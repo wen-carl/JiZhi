@@ -22,6 +22,7 @@
 | 定时更新 | WorkManager 周期任务，离线回落本地历史 | `app/worker/SentenceUpdateWorker.kt` |
 | 字体配置 | 4 种系统字族 + 自定义 ttf（仅 App 内） | `app/ui/theme/AppFont.kt` |
 | 多语言 | 中文 / 英文 / 跟随系统 | `app/LocaleManager.kt` |
+| 关于页与检查更新 | 查 GitHub Releases，比版本号，给 APK 直链 | `app/ui/about/` + `core/data/remote/GitHubReleaseApiService.kt` |
 
 ---
 
@@ -31,7 +32,7 @@
 ┌──────────────────────────────────────────────────────────────────────┐
 │  app  (Android Application)                                          │
 │                                                                      │
-│  ui/main  ui/detail  ui/history  ui/setting  ui/customtheme           │
+│  ui/main  ui/detail  ui/history  ui/setting  ui/customtheme ui/about  │
 │      └── MVI: State / Intent / SideEffect / ViewModel / Screen       │
 │  ui/navigation      单 Activity + Compose Navigation                │
 │  ui/theme           ThemeManager / ThemeConfig / ColorSchemeMapper   │
@@ -44,7 +45,7 @@
 │                                                                      │
 │  repo      SentenceRepository（接口）+ DefaultSentenceRepository      │
 │  db        Room：实体 / DAO / 转换器 / v1→v2 迁移 / 领域映射         │
-│  prefs     DataStore：token / 小组件缓存 / 用户设置（接口 + 实现）    │
+│  prefs     DataStore：token / 当前诗指针 / 用户设置（接口 + 实现）    │
 │  remote    Retrofit API + kotlinx.serialization DTO                  │
 │  theme     TonalSchemeBuilder —— HCT 派生配色                        │
 │  di        Hilt 模块 + @IoDispatcher 限定符                           │
@@ -123,7 +124,7 @@ fun processIntent(intent: MainIntent) {
 | 模块 | 提供 |
 |------|------|
 | `DatabaseModule` | `JiZhiDatabase`（单例，与 Widget 手动获取同一实例）、`SentenceDao` |
-| `NetworkModule` | `OkHttpClient`、`Retrofit`、`JinrishiciApiService` |
+| `NetworkModule` | `OkHttpClient`、`Retrofit`（今日诗词）、`@GitHubRetrofit`（GitHub Releases）、`JinrishiciApiService`、`GitHubReleaseApiService` |
 | `PreferencesModule` | `WidgetPreferences` 接口 → `DefaultWidgetPreferences` 实现 |
 | `RepositoryModule` | `SentenceRepository` → `DefaultSentenceRepository` |
 | `DispatchersModule` | `@IoDispatcher CoroutineDispatcher` |
@@ -152,19 +153,47 @@ fun processIntent(intent: MainIntent) {
 `DefaultWidgetPreferences(context)` / `JiZhiDatabase.getInstance(context)`。
 为保证与 Hilt 注入的是同一份数据，这两处都取**全局单例**。
 
+小组件渲染的诗**从 Room 取**（按当前诗指针查库），不另存一份副本 ——
+所以它与 App 内看到的一定是同一首，收藏状态也不会走偏。
+
 ---
 
 ## 数据流
 
+### 「当前诗」：小组件与首页的唯一共同点
+
+「当前诗」= 小组件与首页正在展示的那一句。
+
+- **指针**（id）存在 `jizhi_widget_prefs` 里，只有一个 id，没有内容副本
+- **内容与收藏状态**一律在 Room 的 `sentences` 表里
+- 小组件渲染时按 id 查库；首页读同一指针，再查同一行
+
+写入指针的三个地方：定时任务拉取后、App 内「刷新」后、历史页「设为小组件」后。
+
+**当前诗不从历史里豁免出去** —— 清空历史与历史裁剪都会留下它：
+
+- 清空历史 = 清掉「看过的其他诗」，当前这首留下
+- 裁剪按 `createdAt` 排，而当前诗的 `createdAt` 可能是旧的
+  （重复拉到同一首时会保留原值），所以要单独排除
+
+否则小组件会退回内置默认句，首页也会与小组件对不上。
+
 ### 主屏加载
 
+加载由 `MainViewModel` 在**初始化时**发起，进程内只跑一次。
+
 ```
-LoadTodaySentence
-   ├─ fromWidget=true  → 读小组件缓存 → 命中则用，订阅 Room 流回填收藏态
-   │                   → 未命中则回落本地历史随机
-   └─ fromWidget=false → 请求 /sentence → 落库 → 回填小组件缓存 → 刷新小组件
-                            └─ 失败 → LoadFailed
+MainViewModel.init
+   ├─ ① 当前诗（指针指向的那条）→ 命中则用，订阅 Room 流回填收藏态
+   ├─ ② 未命中 → 请求 /sentence → 落库 → 更新当前诗指针 → 刷新小组件
+   │            └─ 失败 → ③
+   └─ ③ 回落本地历史随机一条 → 仍无 → LoadFailed
 ```
+
+① 保证首页与小组件显示同一首；③ 保证离线时也有内容可看，而不是整屏错误。
+
+加载**不挂在 Screen 的 `LaunchedEffect` 上** —— 组合会随导航销毁重建，
+从详情页或设置页返回时 effect 会重跑，诗词就被换掉、页面还会闪一下 loading。
 
 加载成功后订阅 `repository.getSentenceByIdFlow(id)`：库里的收藏状态变化会实时回灌 UI
 （`SentenceUpdated` 意图），无需页面自行刷新。
@@ -285,7 +314,7 @@ v1（已发布版本 v0.0.1）与 v2 有两处差异：列表字段的存储格�
 | 文件 | 内容 |
 |------|------|
 | `jizhi_token_prefs` | API 令牌 |
-| `jizhi_widget_prefs` | 小组件缓存、今日句子、用户设置（换行模式、颜色、字体、周期、保留条数、主题配置） |
+| `jizhi_widget_prefs` | 当前诗的 id（指针）、用户设置（换行模式、颜色、字体、周期、保留条数、主题配置） |
 
 另有 `jizhi_prefs`（SharedPreferences）保存语言设置 —— 语言需要能被
 `attachBaseContext` 在 Activity 创建前同步读到，DataStore 是异步的，用不上。
@@ -298,8 +327,8 @@ v1（已发布版本 v0.0.1）与 v2 有两处差异：列表字段的存储格�
 
 ```
 doWork()
-  ├─ 有网 → 取令牌 → 请求 /sentence → 写小组件缓存 → 写 Room 历史 → 裁剪 → 刷新小组件
-  └─ 无网 → 从 Room 随机取一条 → 写小组件缓存 → 刷新小组件
+  ├─ 有网 → 取令牌 → 请求 /sentence → 写 Room 历史 → 更新当前诗指针 → 裁剪 → 刷新小组件
+  └─ 无网 → 从 Room 随机取一条 → 更新当前诗指针 → 刷新小组件
             └─ 也没有 → 重试 3 次后失败
 ```
 
@@ -384,7 +413,7 @@ core:model 2 条），存量欠账被逐条记下来，随重构逐步消除。
 | **Hilt** | 依赖注入 | 2.61 |
 | **Room** | 本地数据库 | 2.8.5 |
 | **DataStore** | 设置与缓存 | 1.3.0 |
-| **Retrofit / OkHttp** | 网络 | 2.12.0 / 4.12.1 |
+| **Retrofit / OkHttp** | 网络 | 3.0.0 / 5.5.1 |
 | **kotlinx.serialization** | JSON | 1.13.0 |
 | **WorkManager** | 后台任务 | 2.12.0 |
 | **Glance** | 桌面小组件 | 1.2.0 |
@@ -406,6 +435,18 @@ core:model 2 条），存量欠账被逐条记下来，随重构逐步消除。
 | `/sentence` | GET | 获取每日诗句 |
 
 > 该接口按日返回同一首诗句，因此「换一句」走的是本地历史而非重新请求。
+
+### GitHub Releases API
+
+| 端点 | 方法 | 用途 |
+|------|------|------|
+| `/repos/wen-carl/JiZhi/releases/latest` | GET | 取最新 Release 的 tag 与 APK 资产 |
+
+> 数据层里有两个 Retrofit 实例，靠 `@GitHubRetrofit` 限定符区分 ——
+> 今日诗词 API 与 GitHub 的 baseUrl 不同。
+>
+> 下载链接来自接口响应，因此**只放行 GitHub 自家的 https 链接**
+> （见 `app/ui/about/ExternalUrl.kt`），其余一律退回 Releases 页。
 
 ### 响应结构
 

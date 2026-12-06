@@ -8,6 +8,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.jizhi.ui.about.AboutScreen
+import com.jizhi.ui.about.AboutViewModel
 import com.jizhi.ui.customtheme.ColorPickerScreen
 import com.jizhi.ui.customtheme.CustomThemeScreen
 import com.jizhi.ui.customtheme.CustomThemeViewModel
@@ -24,8 +26,7 @@ import com.jizhi.ui.setting.SettingViewModel
 @Composable
 fun JiZhiNavGraph(
     navController: NavHostController,
-    startDestination: String = NavRoutes.MAIN,
-    mainActivity: com.jizhi.ui.main.MainActivity? = null
+    startDestination: String = NavRoutes.MAIN
 ) {
     // 自定义主题的 ViewModel 作用域覆盖整个导航图。
     // 若在各自的 composable 内用 hiltViewModel()，会解析到所在 back stack
@@ -43,7 +44,6 @@ fun JiZhiNavGraph(
             val viewModel: MainViewModel = hiltViewModel()
             MainScreen(
                 viewModel = viewModel,
-                mainActivity = mainActivity,
                 onNavigateToHistory = {
                     navController.navigate(NavRoutes.HISTORY)
                 },
@@ -95,7 +95,16 @@ fun JiZhiNavGraph(
                     // 若放在 CUSTOM_THEME 的 composable 内，从选色页返回时会被重置
                     customThemeViewModel.loadCurrentPalette()
                     navController.navigate(NavRoutes.CUSTOM_THEME)
-                }
+                },
+                onNavigateToAbout = { navController.navigate(NavRoutes.ABOUT) }
+            )
+        }
+
+        composable(NavRoutes.ABOUT) {
+            val viewModel: AboutViewModel = hiltViewModel()
+            AboutScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 

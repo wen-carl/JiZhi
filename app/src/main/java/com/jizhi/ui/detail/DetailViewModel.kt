@@ -4,9 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jizhi.R
-import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.prefs.WidgetPreferences
-import com.jizhi.core.data.prefs.toDomain
 import com.jizhi.core.data.repo.SentenceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,7 +23,6 @@ import javax.inject.Inject
 class DetailViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: SentenceRepository,
-    private val widgetCache: WidgetCache,
     private val widgetPreferences: WidgetPreferences
 ) : ViewModel() {
 
@@ -95,18 +92,15 @@ class DetailViewModel @Inject constructor(
         currentSentenceId = sentenceId
 
         viewModelScope.launch {
-            // 查一次即可：能否收藏取决于它是否在库中
-            val fromDb = repository.getSentenceById(sentenceId)
-            val sentence = fromDb
-                ?: widgetCache.getSentenceDetail()
-                    ?.takeIf { it.id == sentenceId }
-                    ?.toDomain()
+            // 诗一律以 Room 为准 —— 小组件与首页当前指向的那首也一定在库里，
+            // 所以不需要再从小组件缓存兜底。
+            val sentence = repository.getSentenceById(sentenceId)
 
             if (sentence != null) {
                 processIntent(
                     DetailIntent.LoadSucceeded(
                         sentence = sentence,
-                        canToggleFavorite = fromDb != null
+                        canToggleFavorite = true
                     )
                 )
             } else {

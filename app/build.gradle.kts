@@ -1,16 +1,24 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.time.Instant
 import java.util.Properties
 
 plugins {
-    alias(libs.plugins.detekt)
-    alias(libs.plugins.roborazzi)
+    // 约定插件：统一编译目标、静态检查配置
+    id("jizhi.android.application")
+    id("jizhi.detekt")
 
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.hilt)
+    // 插件实现构件都在 buildSrc 的 classpath 上，这里用不带版本的 id 引用
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.devtools.ksp")
+    id("com.google.dagger.hilt.android")
+
+    // Roborazzi 直接引用（而不是走约定插件）：
+    // 模块里要用它的类型化访问器 roborazzi { } 来指定基线图目录
+    id("io.github.takahirom.roborazzi")
+
+    // Baseline Profile 的「生产端」：在 :app 上生成 generateBaselineProfile 任务，
+    // 把 :baselineprofile 模块采集到的热路径合并进 APK
+    id("androidx.baselineprofile")
 }
 
 // ========== 签名配置 ==========
@@ -37,20 +45,20 @@ val releaseStoreFile = keystoreProps.getProperty("storeFile")
 // 不能用 `git describe`：远端 tag（v0.0.1 / 00.00.01）都指向 master
 // 这条独立历史线，与 main 没有共同祖先，describe 会失败并回退到 0.00.00。
 // 改为取所有 x.y.z（可带 v 前缀）tag 中版本号最大的一个，与历史线无关。
-val versionNameProvider = provider {
-    val allTags = try {
-        ProcessBuilder("git", "tag", "--list")
-            .directory(project.rootDir)
-            .redirectErrorStream(true)
-            .start()
-            .inputStream.bufferedReader().readText()
-            .lineSequence()
-            .map { it.trim() }
-            .filter { it.matches(Regex("""v?\d+\.\d+\.\d+""")) }
-            .toList()
-    } catch (e: Exception) {
-        emptyList()
-    }
+//
+// 用 providers.exec 而不是 ProcessBuilder —— Gradle 11 起禁止在配置阶段
+// 直接启动外部进程，ProviderFactory.exec 是官方认可的取法。
+val gitTagsProvider = providers.exec {
+    commandLine("git", "tag", "--list")
+    workingDir(rootDir)
+    isIgnoreExitValue = true
+}.standardOutput.asText
+
+val versionNameProvider = gitTagsProvider.map { tagOutput ->
+    val allTags = tagOutput.lineSequence()
+        .map { it.trim() }
+        .filter { it.matches(Regex("""v?\d+\.\d+\.\d+""")) }
+        .toList()
 
     // 按数值比较 x.y.z，而不是字符串序（否则 0.0.9 > 0.0.10）
     val lastTag = allTags.maxByOrNull { tag ->
@@ -98,18 +106,12 @@ val versionCodeProvider = provider {
 
 android {
     namespace = "com.jizhi"
-    compileSdk = 37
-    // API 37 的小版本：Compose 1.13.1 起要求 compileSdk 37.1+
-    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.jizhi"
-        minSdk = 24
-        targetSdk = 37
         versionCode = versionCodeProvider.get().toInt()
         versionName = versionNameProvider.get()
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -145,10 +147,6 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -162,14 +160,14 @@ android {
             useLegacyPackaging = true
         }
     }
-    lint {
-        abortOnError = true
-        warningsAsErrors = false
+    // Baseline Profile：把 :baselineprofile 模块采集到的热路径合并进 APK
+    baselineProfile {
+        from(project(":baselineprofile"))
     }
     // Robolectric 需要合并后的资源与清单，才能在 JVM 上跑 ViewModel 单元测试
+    // （isIncludeAndroidResources 由 jizhi.android.application 约定插件统一设置）
     testOptions {
         unitTests {
-            isIncludeAndroidResources = true
             // Robolectric 的 native runtime（Skia / SQLite）按沙箱类加载器加载；
             // 同一个 JVM 里跑多个测试类时，后创建的沙箱会复用已加载的 native 库，
             // 偶发 UnsatisfiedLinkError（RenderNodeNatives / SQLiteConnectionNatives）。
@@ -180,46 +178,22 @@ android {
     sourceSets {
         // 单元测试与 instrumented 测试共享测试夹具（假数据源等）
         // AGP 9 自带 Kotlin 支持后，Kotlin 源目录要与 java 源目录分开声明
+        // （AGP 9 起 srcDir 已废弃，改用 directories 集合）
         getByName("test").apply {
-            java.srcDir("src/sharedTest/java")
-            kotlin.srcDir("src/sharedTest/java")
+            java.directories.add("src/sharedTest/java")
+            kotlin.directories.add("src/sharedTest/java")
         }
         getByName("androidTest").apply {
-            java.srcDir("src/sharedTest/java")
-            kotlin.srcDir("src/sharedTest/java")
+            java.directories.add("src/sharedTest/java")
+            kotlin.directories.add("src/sharedTest/java")
         }
     }
 }
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
-    }
-}
-
 
 // 基线图放在源码目录里，随代码一起提交 ——
 // 放在 build/ 下每次都要重新生成，也就失去了「回归对比」的意义。
 roborazzi {
     outputDir.set(file("$projectDir/src/test/screenshots"))
-}
-
-detekt {
-    // 以 detekt 自带的默认规则集为底，再叠加 config/detekt/detekt.yml 的调整
-    buildUponDefaultConfig = true
-    allRules = false
-    autoCorrect = false
-    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
-    // 存量欠账收编进 baseline：CI 只阻断新增问题，
-    // 而存量问题被逐条记下来、随重构逐步消除
-    baseline = file("config/detekt/baseline.xml")
-    reports {
-        html.required.set(true)
-        xml.required.set(true)
-        txt.required.set(false)
-        sarif.required.set(false)
-        md.required.set(false)
-    }
 }
 
 dependencies {

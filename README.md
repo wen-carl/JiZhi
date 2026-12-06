@@ -11,6 +11,8 @@
 
 「几枝」是一款优雅的 Android 诗词展示应用，每日为你推荐一首经典诗词。应用采用纯 Kotlin 开发，结合 Jetpack Compose 现代 UI 框架，带来流畅自然的阅读体验。
 
+> 介绍页：https://wen-carl.github.io/JiZhi/
+
 ## 功能特点
 
 ### 核心功能
@@ -61,7 +63,7 @@
 | **导航** | Navigation Compose 2.10.2（单 Activity） |
 | **依赖注入** | Hilt 2.61 |
 | **本地存储** | Room 2.8.5 + DataStore 1.3.0 |
-| **网络请求** | Retrofit 2.12.0 + OkHttp 4.12.1 + kotlinx.serialization 1.13.0 |
+| **网络请求** | Retrofit 3.0.0 + OkHttp 5.5.1 + kotlinx.serialization 1.13.0 |
 | **后台任务** | WorkManager 2.12.0 |
 | **桌面小组件** | Glance AppWidget 1.2.0 |
 | **架构模式** | MVI（State / Intent / SideEffect）+ 纯归约状态机 |
@@ -112,8 +114,9 @@ JiZhi/
     ├── src/sharedTest/           单测与仪器测试共用的假实现
     ├── src/test/                 单元测试 + 截图测试
     ├── src/androidTest/          Compose UI 测试
-    └── src/test/screenshots/     Roborazzi 基线图（6 张）
+    └── src/test/screenshots/     Roborazzi 基线图（40 张）
 ├── config/detekt/                detekt 配置与各模块 baseline
+├── buildSrc/                     Gradle 约定插件（编译目标 / 静态检查的唯一出处）
 ├── tools/build_ci_titles.py      词牌库清洗脚本
 └── docs/superpowers/             设计与计划文档（历史记录）
 ```
@@ -124,10 +127,10 @@ JiZhi/
 
 | 层次 | 数量 | 命令 |
 |------|------|------|
-| `core:model` 单元测试（纯 JVM，毫秒级） | 75 | `./gradlew :core:model:test` |
-| `core:data` 单元测试（Room 转换器 / 迁移 / JSON 契约 / 配色派生） | 22 | `./gradlew :core:data:testDebugUnitTest` |
-| `app` 单元测试（ViewModel 状态机 / 路由 / 主题配置） | 50 | `./gradlew :app:testDebugUnitTest` |
-| Compose UI 测试（需设备或模拟器） | 15 | `./gradlew connectedDebugAndroidTest` |
+| `core:model` 单元测试（纯 JVM，毫秒级） | 85 | `./gradlew :core:model:test` |
+| `core:data` 单元测试（Room 转换器 / 迁移 / JSON 契约 / 配色派生） | 38 | `./gradlew :core:data:testDebugUnitTest` |
+| `app` 单元测试（ViewModel 状态机 / 路由 / 主题配置） | 124 | `./gradlew :app:testDebugUnitTest` |
+| Compose UI 测试（需设备或模拟器） | 22 | `./gradlew connectedDebugAndroidTest` |
 
 ```bash
 # 全部单元测试
@@ -141,12 +144,26 @@ JiZhi/
 ./gradlew recordRoborazziDebug
 ```
 
+### Baseline Profile
+
+AndroidX 各库自带的 profile 已由 AGP 自动合并进 release APK
+（`assets/dexopt/baseline.prof`）。**应用自己**的热路径由 `:baselineprofile`
+模块用 macrobenchmark 采集：
+
+```bash
+./gradlew :app:generateBaselineProfile
+```
+
+需要**真机**（或已 root 的模拟器）与 release 签名 ——
+缺 `keystore.properties` 时 release 是未签名的，装不上设备。
+采集结果写到 `app/src/release/generated/baselineProfiles/`，那是「期望值」，要随代码一起提交。
+
 单元测试覆盖：诗词判定、词牌库完整性、换行规则、短句高亮、颜色解析与色盘完整性、
 WCAG 对比度、更新周期换算、Room 类型转换器与 v1→v2 迁移、API JSON 契约、
 HCT 配色派生、五个 ViewModel 的全部状态迁移、路由参数转义。
 
 视觉回归覆盖取色器的三个组件（色盘 / HSV 取色器 / RGB 编辑器）在亮暗两套主题下的渲染，
-共 6 张基线图，存放在 `app/src/test/screenshots/`。
+另有设置页、关于页等页面的基线，合计 40 张，存放在 `app/src/test/screenshots/`。
 
 ## 快速开始
 
@@ -211,6 +228,20 @@ cp keystore.properties.example keystore.properties
 3. 提交更改 (`git commit -m 'Add xxx'`)
 4. 推送分支 (`git push origin feature/xxx`)
 5. 创建 Pull Request
+
+### 改动依赖之后
+
+项目开启了 Gradle 依赖校验（`gradle/verification-metadata.xml`，
+buildSrc 还有一份），构建时会核对每个构件的 SHA-256。
+新增或升级依赖后，需要重新生成校验文件，否则构建会报
+「Dependency verification failed」：
+
+```bash
+./gradlew --write-verification-metadata sha256 :app:assembleDebug
+./gradlew -p buildSrc --write-verification-metadata sha256 build
+```
+
+生成的文件要一起提交 —— 它是校验的「期望值」，不是构建中间产物。
 
 ## 许可证
 

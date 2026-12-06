@@ -6,6 +6,7 @@ import com.jizhi.core.data.db.toDomain
 import com.jizhi.core.data.db.toEntity
 import com.jizhi.core.data.di.IoDispatcher
 import com.jizhi.core.data.prefs.DataStoreManager
+import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.remote.JinrishiciApiService
 import com.jizhi.core.data.remote.toDomain
 import com.jizhi.core.model.Sentence
@@ -35,8 +36,20 @@ class DefaultSentenceRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val sentenceDao: SentenceDao,
     private val apiService: JinrishiciApiService,
+    private val widgetCache: WidgetCache,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher
 ) : SentenceRepository {
+
+    /**
+     * 取「当前诗」—— 小组件当前展示的那首
+     *
+     * 指针（id）存在小组件缓存里，正文与收藏状态一律以 Room 为准。
+     */
+    override suspend fun getCurrentSentence(): Sentence? = withContext(ioDispatcher) {
+        val id = widgetCache.getCurrentSentenceId()
+        if (id.isEmpty()) return@withContext null
+        sentenceDao.getSentenceById(id)?.toDomain()
+    }
 
     override suspend fun getTodaySentence(): Result<Sentence> = withContext(ioDispatcher) {
         try {
@@ -114,18 +127,18 @@ class DefaultSentenceRepository @Inject constructor(
     }
 
     override suspend fun clearAllHistory() = withContext(ioDispatcher) {
-        sentenceDao.deleteAll()
+        // 当前诗留下 —— 小组件与首页正指着它
+        sentenceDao.deleteAllExcept(widgetCache.getCurrentSentenceId())
     }
 
-    override suspend fun getRandomSentenceFromHistory(): Sentence? =
+    override suspend fun getRandomSentenceFromHistory(excludingId: String?): Sentence? =
         withContext(ioDispatcher) {
-            sentenceDao.getRandomSentence()?.toDomain()
-        }
-
-    override suspend fun getRandomSentenceFromHistoryExcluding(excludeId: String): Sentence? =
-        withContext(ioDispatcher) {
-            (sentenceDao.getRandomSentenceExcluding(excludeId) ?: sentenceDao.getRandomSentence())
-                ?.toDomain()
+            if (excludingId == null) {
+                sentenceDao.getRandomSentence()?.toDomain()
+            } else {
+                (sentenceDao.getRandomSentenceExcluding(excludingId) ?: sentenceDao.getRandomSentence())
+                    ?.toDomain()
+            }
         }
 
     override suspend fun updateFavorite(id: String, isFavorite: Boolean) =

@@ -34,6 +34,7 @@ JiZhi（今日诗词）是一款基于 Kotlin + Jetpack Compose + Hilt + Room + 
 | 翻译展示 | ✅ 完成 | `app/ui/detail/DetailScreen.kt` |
 | 喜欢/收藏功能 | ✅ 完成 | `core/data/repo/` |
 | 多语言 | ✅ 完成 | `app/LocaleManager.kt` |
+| 关于页与检查更新 | ✅ 完成 | `app/ui/about/AboutScreen.kt` + `core/data/remote/GitHubReleaseApiService.kt` |
 
 ## 入口点
 
@@ -68,8 +69,8 @@ JiZhi/
 │   │   └── resources/ci_titles.json 词牌库（1237 条 + 272 条别名映射）
 │   └── data/               Android Library
 │       ├── db/             Room：实体 / DAO / 数据库 / 转换器 / 迁移 / 领域映射
-│       ├── prefs/          DataStore：token / 缓存 / 用户设置（接口 + 实现）
-│       ├── remote/         Retrofit API 与 DTO
+│       ├── prefs/          DataStore：token / 当前诗指针 / 用户设置（接口 + 实现）
+│       ├── remote/         Retrofit API 与 DTO（今日诗词 / GitHub Releases / 版本号比较）
 │       ├── repo/           仓库接口与实现、历史裁剪
 │       ├── theme/          TonalSchemeBuilder（HCT 派生）
 │       └── di/             Hilt 模块 + @IoDispatcher
@@ -81,6 +82,7 @@ JiZhi/
     │   ├── history/        历史页
     │   ├── setting/        设置页
     │   ├── customtheme/    自定义主题与取色器
+    │   ├── about/          关于页与检查更新（含下载链接白名单）
     │   └── theme/          主题、配色映射、字体、本地化标签
     ├── widget/glance/      Glance 桌面小组件
     ├── worker/             WorkManager 定时更新
@@ -287,6 +289,15 @@ ThemeSeeds(primary, secondary, tertiary, background)
 ./gradlew clean assembleDebug      # 清理并构建
 ```
 
+介绍站（`site/`，纯静态，无构建步骤）：
+
+```bash
+python3 -m http.server 8080 --directory site   # 本地预览
+python3 tools/check_site.py                    # 静态验收（路径、预算、PNG 尺寸、令牌）
+node tools/check_runtime.mjs                   # 无头 Chrome 运行时验收（交互、降级、320px）
+bash tools/capture_screenshots.sh              # 从模拟器重采六张真机截图
+```
+
 ### 签名配置
 
 签名信息从根目录 `keystore.properties` 读取（**不入库**，模板见
@@ -300,6 +311,7 @@ Debug 构建始终使用 AGP 默认 debug 签名。
 | `ci.yml` | push/PR to main/master/develop | 构建 + 单测 + lint + **detekt** + **视觉回归** + Release 构建 + UI 测试（无头模拟器） |
 | `release.yml` | push to main/master 或手动触发 | 自动版本递增 + tag + release |
 | `opencode.yml` | @opencode 提及 | AI 代码审查 |
+| `pages.yml` | push 到 main/master（`site/**` 变更）或手动触发 | 纯静态介绍页部署到 GitHub Pages |
 
 **非标准模式:**
 - **Tencent 镜像**: `settings.gradle.kts` 使用腾讯 CDN 镜像
@@ -312,13 +324,13 @@ Debug 构建始终使用 AGP 默认 debug 签名。
 
 | 层次 | 数量 | 说明 |
 |------|------|------|
-| `core:model` 单元测试 | 75 | 纯 JVM：判定、词牌库完整性、换行、高亮、颜色解析、色盘、对比度、周期换算 |
-| `core:data` 单元测试 | 22 | Room 转换器、v1→v2 迁移、API JSON 契约、HCT 配色派生 |
-| `app` 单元测试 | 50 | 五个 ViewModel 的状态迁移、路由转义、主题配置、截图测试 |
-| Compose UI 测试 | 15 | `app/src/androidTest`，需模拟器 |
+| `core:model` 单元测试 | 85 | 纯 JVM：判定、词牌库完整性、换行、高亮、颜色解析、色盘、对比度、周期换算 |
+| `core:data` 单元测试 | 38 | Room 转换器、v1→v2 迁移、API JSON 契约、HCT 配色派生 |
+| `app` 单元测试 | 124 | 五个 ViewModel 的状态迁移、路由转义、主题配置、截图测试 |
+| Compose UI 测试 | 22 | `app/src/androidTest`，需模拟器 |
 
-视觉回归：取色器的色盘 / HSV 取色器 / RGB 编辑器 × 亮暗两套主题 = 6 张基线图，
-存于 `app/src/test/screenshots/`。基线图是「期望值」而非构建中间产物，**必须入库**。
+视觉回归：取色器的色盘 / HSV 取色器 / RGB 编辑器 × 亮暗两套主题，
+外加设置页、关于页等页面，合计 40 张基线图，存于 `app/src/test/screenshots/`。基线图是「期望值」而非构建中间产物，**必须入库**。
 
 ```bash
 ./gradlew :core:model:test :core:data:testDebugUnitTest :app:testDebugUnitTest  # 单元测试

@@ -120,8 +120,13 @@ class SentenceUpdateWorker @AssistedInject constructor(
             val response = apiService.getSentence(token)
             val data = response.data
             if (response.status == "success" && data != null) {
-                saveToDataStoreCache(data)
+                // 顺序有讲究：
+                // 先落库（小组件渲染时要能按 id 查到这一行），
+                // 再更新指针（裁剪时当前诗要靠它豁免），
+                // 最后才刷新小组件 —— 它渲染时读的就是这个指针。
                 saveToRoomHistory(data)
+                saveCurrentSentenceId(data.id)
+                historyCleaner.clean(widgetPreferences.getHistoryKeepCount())
                 sendWidgetUpdateBroadcast(context)
                 return Result.success()
             } else {
@@ -132,20 +137,14 @@ class SentenceUpdateWorker @AssistedInject constructor(
         }
     }
 
-    private suspend fun saveToDataStoreCache(data: SentenceData) {
-        val origin = data.origin
-        val cleanDynasty = (origin?.dynasty ?: "-").removeSuffix("代")
-
-        widgetCache.saveTodaySentence(
-            id = data.id,
-            content = data.content,
-            originContentList = origin?.content ?: emptyList(),
-            translateList = origin?.translate ?: emptyList(),
-            // 缺失即为空串 —— 显示什么由 app 层按当前语言补齐
-            title = origin?.title ?: "",
-            dynasty = cleanDynasty,
-            author = origin?.author ?: ""
-        )
+    /**
+     * 记录「当前诗」
+     *
+     * 只记 id —— 诗的正文由 Room 持有（saveToRoomHistory 已落库），
+     * 小组件与首页都按这个指针去库里取。
+     */
+    private suspend fun saveCurrentSentenceId(id: String) {
+        widgetCache.saveCurrentSentenceId(id)
     }
 
     private suspend fun saveToRoomHistory(data: SentenceData) {
@@ -163,25 +162,13 @@ class SentenceUpdateWorker @AssistedInject constructor(
         )
 
         dao.insert(sentence.toEntity())
-
-        // 按用户设置裁剪历史记录，避免无限增长
-        val keepCount = widgetPreferences.getHistoryKeepCount()
-        historyCleaner.clean(keepCount)
     }
 
     private suspend fun handleOfflineCase(): Result {
         val offlineSentence = getRandomSentenceFromRoom()
 
         if (offlineSentence != null) {
-            widgetCache.saveTodaySentence(
-                id = offlineSentence.id,
-                content = offlineSentence.content,
-                originContentList = offlineSentence.originContentList,
-                translateList = offlineSentence.translateList,
-                title = offlineSentence.title,
-                dynasty = offlineSentence.dynasty.removeSuffix("代"),
-                author = offlineSentence.author
-            )
+            saveCurrentSentenceId(offlineSentence.id)
             sendWidgetUpdateBroadcast(context)
             return Result.success()
         }

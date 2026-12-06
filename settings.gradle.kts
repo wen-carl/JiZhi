@@ -24,3 +24,6 @@ rootProject.name = "JiZhi"
 include(":app")
 include(":core:model")
 include(":core:data")
+
+// Baseline Profile 生成模块（macrobenchmark，需连接真机运行）
+include(":baselineprofile")

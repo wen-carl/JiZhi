@@ -2,6 +2,7 @@ package com.jizhi.core.data.di
 
 import com.jizhi.core.data.BuildConfig
 import com.jizhi.core.data.DataConstants
+import com.jizhi.core.data.remote.GitHubReleaseApiService
 import com.jizhi.core.data.remote.JinrishiciApiService
 import dagger.Module
 import dagger.Provides
@@ -14,7 +15,18 @@ import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.util.concurrent.TimeUnit
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+/**
+ * GitHub Retrofit 实例的限定符
+ *
+ * 数据层里有两个 Retrofit —— 一个给今日诗词 API，一个给 GitHub。
+ * 它们的 baseUrl 不同，不加限定符的话 Dagger 分不清谁是谁。
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class GitHubRetrofit
 
 /**
  * Hilt 网络模块
@@ -79,5 +91,40 @@ object NetworkModule {
     @Singleton
     fun provideApiService(retrofit: Retrofit): JinrishiciApiService {
         return retrofit.create(JinrishiciApiService::class.java)
+    }
+
+    /**
+     * GitHub Retrofit 实例
+     *
+     * 与今日诗词 API 的 baseUrl 不同，所以要单独一个实例。
+     *
+     * 客户端也单独建一个：检查更新只是拉一个小 JSON，10 秒超时足够，
+     * 不该让用户在「检查更新」上干等 30 秒，也不该跟诗词 API 共用连接池。
+     */
+    @Provides
+    @Singleton
+    @GitHubRetrofit
+    fun provideGitHubRetrofit(): Retrofit {
+        val client = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .build()
+
+        return Retrofit.Builder()
+            .baseUrl(DataConstants.GITHUB_RELEASE_API_URL)
+            .client(client)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+    }
+
+    /**
+     * 提供 GitHub Release 查询服务
+     */
+    @Provides
+    @Singleton
+    fun provideGitHubReleaseApiService(
+        @GitHubRetrofit retrofit: Retrofit
+    ): GitHubReleaseApiService {
+        return retrofit.create(GitHubReleaseApiService::class.java)
     }
 }

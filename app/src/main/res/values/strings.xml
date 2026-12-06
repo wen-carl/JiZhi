@@ -8,13 +8,10 @@
     <string name="language_system">跟随系统</string>
     <string name="language_chinese">中文</string>
     <string name="language_english">English</string>
-    <string name="language_select">选择语言</string>
-    <string name="language_changed">语言已切换，重启应用后生效</string>
 
     <!-- 默认值 -->
     <string name="default_sentence">今天也要加油哦！</string>
     <string name="default_title">诗词</string>
-    <string name="default_author">【未知】未知</string>
     <string name="default_dynasty_author">【未知】未知</string>
     <!-- 默认句子的朝代与作者（小组件无数据时展示） -->
     <string name="default_sentence_title">励志</string>
@@ -57,7 +54,6 @@
     <string name="favorite_add">喜欢</string>
     <string name="favorite_already">已喜欢</string>
     <string name="favorite_remove">取消喜欢</string>
-    <string name="favorite_removed">取消喜欢</string>
     <string name="update_to_widget">更新到小组件</string>
 
     <!-- 删除操作 -->
@@ -75,7 +71,6 @@
     <string name="widget_update_interval">小组件更新频率</string>
     <string name="history_keep_count">历史记录保留条数</string>
     <string name="select_keep_count">选择保留条数</string>
-    <string name="line_break_mode">换行模式</string>
     <string name="line_break_poem_display">诗词显示换行</string>
     <string name="app_font">应用字体</string>
     <string name="widget_background_color">小组件背景色</string>
@@ -83,17 +78,15 @@
 
     <!-- 选择器标题 -->
     <string name="select_interval">选择更新频率</string>
-    <string name="select_line_break">选择换行模式</string>
     <string name="select_color">选择颜色</string>
     <string name="select_background_color">选择背景色</string>
     <string name="select_font">选择字体</string>
+    <string name="select_font_empty">暂无可用字体</string>
 
     <!-- 自定义颜色 -->
     <string name="custom_color">自定义颜色</string>
-    <string name="custom_color_hint">输入 ARGB 格式颜色值</string>
     <string name="custom_color_hint_full">输入 ARGB 格式（例如：#80000000）</string>
     <string name="color_value">颜色值</string>
-    <string name="preview_label">预览：</string>
     <string name="confirm_button">确定</string>
     <string name="color_format_error">格式无效，请输入 #AARRGGBB 或 RRGGBB 格式</string>
 
@@ -102,17 +95,12 @@
     <string name="add_custom_font_desc">选择 .ttf 或 .otf 字体文件</string>
     <string name="custom_font_hint">注意：自定义字体将应用于整个应用，包括首页、详情页、历史记录和小组件。</string>
     <string name="select_font_file">选择字体文件（.ttf 或 .otf）</string>
-    <string name="select_file">选择文件</string>
+    <!-- 字体样张：用来预览字形，不随界面语言切换 -->
+    <string name="font_sample_text" translatable="false">永和九年</string>
 
     <!-- 小组件配置 -->
-    <string name="widget_config_title">小组件配置</string>
-    <string name="widget_config_description">点击小组件可打开配置界面</string>
-    <string name="widget_config_save">保存配置</string>
-    <string name="widget_selected">已选择</string>
 
     <!-- 错误消息 -->
-    <string name="error_network">网络错误，请检查网络连接</string>
-    <string name="error_unknown">发生未知错误</string>
     <string name="error_load_failed">加载失败</string>
     <string name="error_invalid_id">无效的诗句 ID</string>
     <string name="error_not_found">未找到该诗句</string>
@@ -121,17 +109,13 @@
     <string name="error_load_history_failed">加载历史记录失败：%1$s</string>
     <string name="error_delete_failed">删除失败：%1$s</string>
     <string name="error_clear_failed">清空失败：%1$s</string>
-    <string name="error_widget_no_data">小组件暂无数据</string>
     <string name="error_widget_update_failed">小组件更新失败</string>
     <string name="error_no_data">暂无历史记录</string>
-    <string name="error_fetch_failed">获取数据失败</string>
     <string name="error_network_request_failed">网络请求失败</string>
-    <string name="error_api_failed">API 请求失败</string>
 
     <!-- 小组件 -->
     <string name="widget_description">在桌面显示励志句子的小组件</string>
     <string name="widget_label">句子小组件</string>
-    <string name="widget_empty_message">今天也要加油哦！</string>
 
     <!-- 格式字符串 -->
     <string name="format_dynasty_author">【%1$s】%2$s</string>
@@ -154,8 +138,37 @@
     <string name="line_break_auto">智能标点</string>
     <string name="line_break_force">强制标点</string>
     <string name="line_break_default_desc">跟随系统默认规则</string>
-    <string name="line_break_auto_desc">行满时在「。」或「，」处换行</string>
-    <string name="line_break_force_desc">强制在「，」后换行（不在「。」后换行）</string>
+    <string name="line_break_auto_desc">行满时在最近的标点处换行</string>
+    <string name="line_break_force_desc">在每个标点后换行，不看行宽</string>
+
+    <!-- 设置分类 -->
+    <string name="setting_category_appearance">外观与阅读</string>
+    <string name="setting_category_widget">小组件</string>
+    <string name="setting_category_data">数据与语言</string>
+    <string name="setting_category_about">关于</string>
+    <string name="setting_category_about_status">版本 %1$s</string>
+
+    <!-- 设置项说明 -->
+    <string name="setting_desc_theme_palette">六套中国传统色 · 也可跟随壁纸</string>
+    <string name="setting_desc_app_font">用于界面文字与诗词正文</string>
+    <string name="setting_desc_widget_interval">小组件自动更新的间隔</string>
+    <string name="about_app_title">关于几枝</string>
+
+    <!-- 关于页 -->
+    <string name="about_title">关于</string>
+    <string name="about_group_links">链接</string>
+    <string name="about_intro">几枝是一款安静的诗词应用：每天一首精选诗词，支持词牌识别、历史收藏与中国传统色主题。</string>
+    <string name="about_learn_more">了解更多</string>
+    <string name="about_source_code">源代码</string>
+    <string name="about_license">开源许可</string>
+    <string name="about_check_update">检查更新</string>
+    <string name="about_privacy_statement">免费 · 无广告 · 不收集数据</string>
+    <string name="about_version_format">版本 %1$s · 构建于 %2$s</string>
+    <string name="update_download">下载</string>
+    <string name="check_update_checking">正在检查…</string>
+    <string name="check_update_latest">已是最新版本</string>
+    <string name="check_update_new_version">发现新版本 %1$s</string>
+    <string name="check_update_failed">检查失败，请稍后再试</string>
 
     <!-- 背景色选项 -->
     <string name="color_transparent">透明</string>
@@ -172,20 +185,8 @@
     <string name="color_semi_white">半透明白</string>
 
     <!-- 文字色选项 -->
-    <string name="text_color_white">纯白</string>
-    <string name="text_color_black">纯黑</string>
-    <string name="text_color_light_gray">浅灰</string>
-    <string name="text_color_dark_gray">深灰</string>
-    <string name="text_color_light_red">淡红</string>
-    <string name="text_color_light_blue">淡蓝</string>
-    <string name="text_color_light_green">淡绿</string>
-    <string name="text_color_gold">金色</string>
 
     <!-- 小组件尺寸选项 -->
-    <string name="widget_size_small">小 - 1x1</string>
-    <string name="widget_size_medium">中 - 2x2</string>
-    <string name="widget_size_large">大 - 2x4</string>
-    <string name="widget_size_extra_large">特大 - 3x4</string>
 
     <!-- 字体选项 -->
     <string name="font_default">系统默认</string>
@@ -193,7 +194,6 @@
     <string name="font_serif">衬线体</string>
     <string name="font_monospace">等宽体</string>
     <!-- 主题 -->
-    <string name="appearance">外观</string>
     <string name="theme_mode">亮暗模式</string>
     <string name="theme_palette">配色主题</string>
     <string name="theme_mode_follow_system">跟随系统</string>
@@ -201,8 +201,8 @@
     <string name="theme_mode_dark">常暗</string>
     <string name="theme_palette_wallpaper">跟随壁纸</string>
     <string name="theme_palette_custom">自定义</string>
+    <string name="theme_palette_custom_desc">当前生效的自定义配色</string>
     <string name="theme_requires_android12">需 Android 12+</string>
-    <string name="select_theme_mode">选择亮暗模式</string>
     <string name="select_theme_palette">选择配色主题</string>
     <string name="theme_edit_custom">以当前配色为基础自定义</string>
     <string name="custom_theme_title">自定义主题</string>
@@ -271,5 +271,24 @@
     <string name="tc_31">月白</string>
     <string name="tc_32">缥色</string>
     <string name="tc_33">苍筤</string>
-    <string name="tc_34">缥</string>
+
+    <!-- Material 基础色的色相与明度档：读屏时用来区分 48 个色块 -->
+    <string name="color_hue_0">红</string>
+    <string name="color_hue_1">橙</string>
+    <string name="color_hue_2">黄</string>
+    <string name="color_hue_3">黄绿</string>
+    <string name="color_hue_4">绿</string>
+    <string name="color_hue_5">青绿</string>
+    <string name="color_hue_6">青</string>
+    <string name="color_hue_7">天蓝</string>
+    <string name="color_hue_8">蓝</string>
+    <string name="color_hue_9">紫</string>
+    <string name="color_hue_10">品红</string>
+    <string name="color_hue_11">玫红</string>
+    <string name="color_level_0">淡</string>
+    <string name="color_level_1">浅</string>
+    <string name="color_level_2">中</string>
+    <string name="color_level_3">深</string>
+    <string name="material_color_name">%1$s · %2$s</string>
+    <string name="error_open_link_failed">无法打开链接</string>
 </resources>

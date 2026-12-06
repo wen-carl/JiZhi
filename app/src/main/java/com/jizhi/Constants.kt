@@ -6,13 +6,6 @@ package com.jizhi
  */
 object Constants {
 
-    // ==================== 小组件 Intent Extra ====================
-
-    /**
-     * 是否来自小组件的 Extra 键
-     */
-    const val EXTRA_FROM_WIDGET = "from_widget"
-
     // ==================== WorkManager ====================
 
     /**
