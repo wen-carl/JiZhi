@@ -3,11 +3,11 @@
 // 用法：node tools/check_runtime.mjs
 
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { readFile, realpath } from "node:fs/promises";
+import { existsSync, lstatSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, extname, join, normalize, relative, resolve, isAbsolute } from "node:path";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
@@ -40,16 +40,72 @@ const check = (ok, message) => {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function startServer() {
+  // 站点目录的真实路径 —— 拿它当授权基准，不能用未解析的 SITE。
+  // SITE 里可能带符号链接（比如 macOS 上 /tmp 指向 /private/tmp），
+  // 拿未解析的路径去比对真实路径会误判。
+  const siteReal = await realpath(SITE);
+
   const server = createServer(async (req, res) => {
-    const path = decodeURIComponent((req.url || "/").split("?")[0]);
-    const file = path === "/" ? join(SITE, "index.html") : join(SITE, normalize(path));
-    if (!file.startsWith(SITE) || !existsSync(file)) {
+    // 畸形百分号编码（如 "/%"）会让 decodeURIComponent 抛 URIError ——
+    // 放在 async 处理器里就是未捕获异常，能把服务打崩。解析失败当 404 处理。
+    let path;
+    try {
+      path = decodeURIComponent((req.url || "/").split("?")[0]);
+    } catch {
       res.writeHead(404);
       res.end("not found");
       return;
     }
-    const body = await readFile(file);
-    res.writeHead(200, { "content-type": MIME[extname(file)] || "application/octet-stream" });
+
+    // 解析出站内的候选路径，再按真实路径复核一遍。
+    const candidate = resolve(siteReal, "." + normalize(path));
+    const rel = relative(siteReal, candidate);
+    // rel 以 ".." 开头 = 逃出了站点目录；rel 为绝对路径 = 换了个盘符
+    if (rel.startsWith("..") || resolve(siteReal, rel) !== candidate) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+
+    // 符号链接指向站外 —— 路径看着在站内，内容却是站外的文件。
+    // 站点是自带的静态资源，不该有软链，一律拒绝。
+    let file = candidate;
+    if (rel === "" || rel === ".") {
+      file = join(candidate, "index.html");
+    }
+    try {
+      if (lstatSync(file).isSymbolicLink()) {
+        res.writeHead(404);
+        res.end("not found");
+        return;
+      }
+    } catch {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+
+    // 复核真实路径：万一中间目录是软链，realpath 会把它解析到站外
+    const fileReal = await realpath(file).catch(() => null);
+    if (!fileReal) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+    const relReal = relative(siteReal, fileReal);
+    if (relReal.startsWith("..") || isAbsolute(relReal)) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+
+    if (!existsSync(fileReal)) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+    const body = await readFile(fileReal);
+    res.writeHead(200, { "content-type": MIME[extname(fileReal)] || "application/octet-stream" });
     res.end(body);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
