@@ -35,7 +35,11 @@
 │  ui/main  ui/detail  ui/history  ui/setting  ui/customtheme ui/about  │
 │      └── MVI: State / Intent / SideEffect / ViewModel / Screen       │
 │  ui/navigation      单 Activity + Compose Navigation                │
+│  ui/components      AppCard / SectionHeader / GroupDivider /         │
+│                     SettingRow / SelectionSheet（设置页等共用）        │
+│  ui/text            诗词排版（按真实测量宽度断行）                     │
 │  ui/theme           ThemeManager / ThemeConfig / ColorSchemeMapper   │
+│                     + Spacing / AppShapes 令牌                        │
 │  widget/glance      Glance 桌面小组件                                 │
 │  worker             WorkManager 定时更新                              │
 └──────────────────────────────┬───────────────────────────────────────┘
@@ -54,12 +58,16 @@
 ┌──────────────────────────────┴───────────────────────────────────────┐
 │  core:model  (纯 Kotlin/JVM，零 Android 依赖)                        │
 │                                                                      │
-│  Sentence（领域模型） PoemTypeDetector LineFormatter Highlighter    │
-│  TextHighlighter ColorParser ColorPalette PaletteId PresetPalettes  │
-│  ThemeSeeds ThemeMode ColorRole Contrast WidgetOptions               │
+│  Sentence（领域模型） PoemType PoemTypeDetector LineBreakMode        │
+│  LineFormatter Highlighter TextHighlighter ColorParser              │
+│  ColorPalette PaletteId PresetPalettes ThemeSeeds ThemeMode          │
+│  ColorRole Contrast WidgetOptions                                    │
 │  CiTitlesLoader + resources/ci_titles.json                           │
 └──────────────────────────────────────────────────────────────────────┘
 ```
+
+另有 `:baselineprofile` 模块（macrobenchmark，采集 Baseline Profile，需真机运行）
+与 `site/` 介绍站（纯静态，无构建步骤）—— 两者都不参与 App 的编译产物。
 
 **依赖方向单向：`app → core:data → core:model`。** 下层不感知上层，反向依赖一律禁止。
 
@@ -77,7 +85,7 @@
 
 ## MVI + 纯归约状态机
 
-五个页面（主屏 / 详情 / 历史 / 设置 / 自定义主题）各有一组 MVI 三件套：
+六个页面（主屏 / 详情 / 历史 / 设置 / 自定义主题 / 关于）各有一组 MVI 三件套：
 
 ```
 XxxState       不可变数据类，含全部渲染所需字段
@@ -112,8 +120,9 @@ fun processIntent(intent: MainIntent) {
 > 之后再判断就分不清是「刚刚点的」还是「早就在跑的」。
 
 因为状态机不依赖协程与 IO，它可以脱离 Android 运行时直接单测 ——
-`MainViewModel` / `DetailViewModel` / `HistoryViewModel` / `SettingViewModel` / `CustomThemeViewModel`
-五个 ViewModel 的每一条迁移都有用例覆盖。
+`MainViewModel` / `DetailViewModel` / `HistoryViewModel` / `SettingViewModel` /
+`CustomThemeViewModel` / `AboutViewModel`
+六个 ViewModel 的每一条迁移都有用例覆盖。
 
 ---
 
@@ -352,6 +361,7 @@ doWork()
 | `history` | — | 历史页 |
 | `detail/{sentenceId}` | 诗句 id | 详情页 |
 | `setting` | — | 设置页 |
+| `about` | — | 关于页与检查更新 |
 | `custom_theme` | — | 自定义主题（四槽位卡片） |
 | `color_picker/{slot}` | 槽位标识 | 取色器 |
 
@@ -397,7 +407,7 @@ doWork()
 | Roborazzi | 视觉回归，比对 `app/src/test/screenshots/` 的基线图 | `./gradlew verifyRoborazziDebug` |
 | Android Lint | 资源与 API 使用 | `./gradlew lintDebug` |
 
-各模块的 detekt baseline 位于 `<module>/config/detekt/baseline.xml`（app 27 条、core:data 13 条、
+各模块的 detekt baseline 位于 `<module>/config/detekt/baseline.xml`（app 23 条、core:data 13 条、
 core:model 2 条），存量欠账被逐条记下来，随重构逐步消除。
 
 ---
@@ -422,6 +432,7 @@ core:model 2 条），存量欠账被逐条记下来，随重构逐步消除。
 | **Roborazzi** | 截图测试 | 1.81.0 |
 | **Robolectric** | JVM 上的 Android 运行时 | 4.15.1 |
 | **Turbine** | Flow 断言 | 1.2.1 |
+| **Macrobenchmark** | Baseline Profile 采集 | 1.5.0 |
 
 ---
 

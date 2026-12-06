@@ -52,6 +52,11 @@ JiZhi (几枝) is an elegant Android poetry app that delivers a classic Chinese 
 - **App Font**: 4 system fonts + custom ttf/otf files (app only, does not affect the widget)
 - **History Retention**: Keep 100 / 200 / 500 / 1000 items, or keep forever
 
+### About & Updates
+- **About Page**: App icon, version number, source code and open-source license links
+- **Check for Updates**: Queries GitHub Releases, compares versions and offers a direct APK link
+- **No ads, no data collection**: Every feature works offline; data never leaves the device
+
 ## Tech Stack
 
 | Category | Technology |
@@ -75,7 +80,9 @@ JiZhi/
 ├── core/
 │   ├── model/                    Pure Kotlin/JVM — zero Android dependencies
 │   │   ├── Sentence.kt               Domain model
+│   │   ├── PoemType.kt               Poem vs. Ci (词牌) enum
 │   │   ├── PoemTypeDetector.kt       Poem vs. Ci (词牌) detection
+│   │   ├── LineBreakMode.kt          Line break mode enum
 │   │   ├── LineFormatter.kt          Three-tier line breaking (single implementation)
 │   │   ├── Highlighter.kt            Precise location of the daily short line
 │   │   ├── TextHighlighter.kt        Segment splitting for highlighting
@@ -92,30 +99,35 @@ JiZhi/
 │   │   └── resources/ci_titles.json  Ci-form database (1237 entries + 272 aliases)
 │   └── data/                     Android Library
 │       ├── db/                   Room: entity / DAO / database / converters / migrations / domain mapping
-│       ├── prefs/                DataStore: token / widget cache / user settings
+│       ├── prefs/                DataStore: token / current-poem pointer / user settings
 │       ├── remote/               Retrofit API and DTOs
 │       ├── repo/                 Repository interfaces and implementations, history trimming
 │       ├── theme/                TonalSchemeBuilder (HCT-derived palettes)
 │       ├── di/                   Hilt modules (incl. @IoDispatcher)
 │       └── schemas/              Exported Room schemas (1.json / 2.json)
-└── app/                          Android Application
-    ├── ui/
-    │   ├── main/                 Home screen
-    │   ├── detail/               Detail screen
-    │   ├── history/              History screen
-    │   ├── setting/              Settings screen
-    │   ├── customtheme/          Custom theme editor and color picker
-    │   ├── navigation/           Compose Navigation
-    │   └── theme/                Theme, color scheme mapping, fonts, localized labels
-    ├── widget/glance/            Glance home-screen widget
-    ├── worker/                   WorkManager background update
-    ├── src/sharedTest/           Fakes shared by unit and instrumented tests
-    ├── src/test/                 Unit tests + screenshot tests
-    ├── src/androidTest/          Compose UI tests
-    └── src/test/screenshots/     Roborazzi baselines (40 images)
+├── app/                          Android Application
+│   ├── ui/
+│   │   ├── main/                 Home screen
+│   │   ├── detail/               Detail screen
+│   │   ├── history/              History screen
+│   │   ├── setting/              Settings screen
+│   │   ├── customtheme/          Custom theme editor and color picker
+│   │   ├── about/                About page and update check
+│   │   ├── components/           Shared widgets (card / section header / divider / setting row / selection sheet)
+│   │   ├── text/                 Poem typesetting (line breaking by measured width)
+│   │   ├── navigation/           Compose Navigation
+│   │   └── theme/                Theme, color scheme mapping, fonts, localized labels, spacing and shape tokens
+│   ├── widget/glance/            Glance home-screen widget
+│   ├── worker/                   WorkManager background update
+│   ├── src/sharedTest/           Fakes shared by unit and instrumented tests
+│   ├── src/test/                 Unit tests + screenshot tests
+│   ├── src/androidTest/          Compose UI tests
+│   └── src/test/screenshots/     Roborazzi baselines (40 images)
+├── baselineprofile/              Baseline Profile collection (macrobenchmark, needs a real device)
+├── site/                         Intro site (static, deployed to GitHub Pages)
 ├── config/detekt/                detekt config and per-module baselines
 ├── buildSrc/                     Gradle convention plugins (single source for compile targets / static analysis)
-├── tools/build_ci_titles.py      Ci-form database cleanup script
+├── tools/                        Ci-form cleanup / site static + runtime checks / screenshot capture scripts
 └── docs/superpowers/             Design and plan documents (historical)
 ```
 
@@ -127,7 +139,7 @@ Dependencies flow one way: `app → core:data → core:model`.
 |-------|-------|---------|
 | `core:model` unit tests (pure JVM, milliseconds) | 85 | `./gradlew :core:model:test` |
 | `core:data` unit tests (Room converters / migrations / JSON contract / palette derivation) | 38 | `./gradlew :core:data:testDebugUnitTest` |
-| `app` unit tests (ViewModel state machines / routing / theme config) | 124 | `./gradlew :app:testDebugUnitTest` |
+| `app` unit tests (ViewModel state machines / routing / theme config) | 125 | `./gradlew :app:testDebugUnitTest` |
 | Compose UI tests (device or emulator required) | 22 | `./gradlew connectedDebugAndroidTest` |
 
 ```bash
@@ -161,7 +173,7 @@ it holds expected values, so it is committed alongside the code.
 Unit tests cover: poem type detection, Ci-form database integrity, line-break rules,
 short-line highlighting, color parsing and palette completeness, WCAG contrast,
 update-interval conversion, Room type converters and the v1→v2 migration, API JSON contract,
-HCT palette derivation, every state transition of the five ViewModels, and route argument escaping.
+HCT palette derivation, every state transition of the six ViewModels, and route argument escaping.
 
 Visual regression covers the three picker components (palette grid / HSV picker / RGB editor)
 under both light and dark themes, plus baselines for the settings and about pages —

@@ -6,10 +6,11 @@
 > 每次发版自动递增第三位。历史条目中的 `v1.x.x` 是旧的内部编号，与实际 tag 不对应 ——
 > 仓库中实际存在的 tag 只有 `v0.0.1`（2026-02-02）与 `00.00.01`（2026-04-02）。
 
-## [Unreleased] — v2 重构（2026-12-03 ~ 2026-12-05）
+## [Unreleased] — v2 重构（2026-12-03 ~ 2026-12-07）
 
 本次是一次**不兼容旧用户数据格式**的大版本重构：拆分为三模块分层架构，
-重写主题与取色系统，全面收口本地化，并把质量门禁补齐。
+重写主题与取色系统，全面收口本地化，把质量门禁补齐，
+并重做设置页与关于页、新增介绍站。
 
 ### 架构重构
 
@@ -19,8 +20,9 @@
 - **拆分 `core:data` 模块**（Android Library）
   - `db/`（Room）、`prefs/`（DataStore）、`remote/`（Retrofit）、`repo/`、`theme/`、`di/`
   - 领域模型 ↔ Room 实体 ↔ 网络 DTO 的映射全部收口在这一层，UI 层只认 `Sentence`
-- **五个 ViewModel 改为纯归约状态机**
-  - `MainViewModel` / `DetailViewModel` / `HistoryViewModel` / `SettingViewModel` / `CustomThemeViewModel`
+- **六个 ViewModel 改为纯归约状态机**
+  - `MainViewModel` / `DetailViewModel` / `HistoryViewModel` / `SettingViewModel` /
+    `CustomThemeViewModel` / `AboutViewModel`
   - 意图分「用户意图」与「内部意图（副作用结果回灌）」两类，状态迁移全部落在一个纯函数 `reduce(state, intent)` 里
   - 状态机不依赖协程与 IO，可脱离 Android 运行时直接单测
 - **JSON 解析迁移到 kotlinx.serialization**，弃用 Gson
@@ -39,6 +41,15 @@
 - **修复状态栏突兀**：不再用主题色填充状态栏，只切换图标明暗（配合 edge-to-edge）
 - **修复路由参数未转义**：`NavRoutes` 的参数一律经 `Uri.encode` / `Uri.decode` 处理，
   id 含斜杠、空格或 `&` 时不再拼出错误路由
+- **修复高亮回退失效**（2026-12-06 ~ 12-07）：短句无法精确匹配时回退到
+  「短句开头若干字」匹配，且回退命中后还要核对后续字母能否继续对上，避免误命中
+- **修复刷新失败时清空当前诗词**：首页刷新失败保留旧诗，不再整屏错误
+- **修复设置变更后小组件不刷新**：字体与换行设置变更后主动刷新小组件
+- **加固外部下载链接校验**：`ExternalUrl` 只放行 GitHub 自家的 https 直链，
+  并用 `URI` 而非字符串前缀判断，挡住 `https://github.com@evil.com/` 这类伪装
+- **加固自定义字体导入**：字体流限额与文件头校验
+- **修复介绍页运行时验收的路径穿越与畸形编码崩溃**：
+  `tools/check_runtime.mjs` 堵住符号链接逃逸与畸形 `%` 编码
 
 ### 新增功能
 
@@ -54,14 +65,29 @@
 - **实时预览**：选色过程中全 App 即时重绘；未保存离开即回滚到已持久化的值
 - **滑块可读性**：取色器滑块加数值标签与渐变轨道
 
+#### 界面重做
+
+- **设置页重做**：由「多层 BottomSheet 堆叠」改为四分组卡片结构
+  （外观与阅读 / 小组件 / 数据与语言 / 关于），点击深度从 3 层降到 2 层
+- **关于页重做**：应用图标、版本号、源码与开源许可链接，
+  底部水平居中标注「免费 · 无广告 · 不收集数据」
+- **共用视觉构件**：新增 `ui/components/`（`AppCard` / `SectionHeader` /
+  `GroupDivider` / `SettingRow` / `SelectionSheet`），设置页、关于页、自定义主题页共用同一套
+- **排版令牌收敛**：新增 `Spacing.kt` 与 `AppShapes.kt`，圆角与间距不再散落各页硬编码
+- **应用字体真正生效**：全局排版不再硬编码 `FontFamily.Default`，改为跟随 `LocalAppFontFamily`
+- **语言弹层归入 MVI**：去掉 Composable 内的局部 `remember` 状态
+
 #### 其它
 
 - **自定义字体**：支持导入 ttf/otf（复制到应用私有目录），仅作用于 App 内
 - **小组件默认句**：缓存为空时显示内置默认句，而不是空白
+- **介绍站**：新增 `site/` 纯静态单页（中文、无构建步骤、无外部字体与 CDN），
+  发布到 GitHub Pages `https://wen-carl.github.io/JiZhi/`；
+  配 `tools/check_site.py`（静态验收）与 `tools/check_runtime.mjs`（无头 Chrome 运行时验收）
 
 ### 国际化
 
-- **消除界面硬编码中文**：全部文案下沉到 `strings.xml`（中英各 222 条）
+- **消除界面硬编码中文**：全部文案下沉到 `strings.xml`（中文 232 条 / 英文 231 条）
 - **缺失信息兜底统一**：标题/朝代/作者缺失时以空串落库，渲染时由 `SentenceText` 补本地化兜底
 - **传统色名本地化**：34 个传统色的显示名按当前语言解析
 - **语言切换生效**：改用 `attachBaseContext` + Activity 重建路径
@@ -70,19 +96,20 @@
 ### 质量保障
 
 - **接入 detekt 静态检查**：以默认规则集为底 + `config/detekt/detekt.yml` 调整，
-  存量欠账记入各模块 baseline（app 27 条、core:data 13 条、core:model 2 条），**只阻断新增问题**
+  存量欠账记入各模块 baseline（app 23 条、core:data 13 条、core:model 2 条），**只阻断新增问题**
 - **接入 Roborazzi 视觉回归**：取色器的色盘 / HSV 取色器 / RGB 编辑器
-  在亮暗两套主题下共 6 张基线图，存于 `app/src/test/screenshots/`
+  在亮暗两套主题下共 6 张基线图，另有设置页、关于页与各套传统色配色的基线，
+  合计 40 张，存于 `app/src/test/screenshots/`
   （基线图是「期望值」而非构建中间产物，必须随代码入库）
 - **补齐 ViewModel 单元测试**：抽出 `WidgetPreferences` 接口后，
-  五个 ViewModel 的状态迁移全部有用例覆盖
+  六个 ViewModel 的状态迁移全部有用例覆盖
 - **Room 迁移测试**：Robolectric 在 JVM 上验证 v1 → v2 迁移
 
 ### 构建基建
 
 - **升级到 AGP 9.4.1**，一次性拉齐到 2026 年末的依赖矩阵
   （Kotlin 2.4.21 / Gradle 9.9.3 / compileSdk 37 / Compose BOM 2026.12.00 / Hilt 2.61 /
-  Room 2.8.5 / Retrofit 2.12.0 / WorkManager 2.12.0 / Navigation 2.10.2）
+  Room 2.8.5 / Retrofit 3.0.0 / WorkManager 2.12.0 / Navigation 2.10.2）
 - **修复签名配置**：签名信息统一从根目录 `keystore.properties` 读取（该文件不入库）；
   Debug 构建始终使用 AGP 默认 debug 签名，避免缺少 keystore 时连 debug 包也装不上
 - **修复 Release 流水线**：APK 产物名随版本号变化，改为通配符定位并断言恰好命中一个产物
@@ -91,15 +118,20 @@
 - **CI 增加 detekt 与视觉回归** 门禁
 - **关闭 KSP 增量处理**：Gradle 9 + KSP 2.3 下会出现
   "Number of loaded files in snapshots differs"，表现为 `connectedAndroidTest` 偶发构建失败
+- **版本号改取最大 tag**：不再依赖 `git describe` 的祖先链，
+  发版流程在 `main` 上不再因此失败
+- **修复 GitHub Actions 在 `main` 上的构建与发版失败**
+- **新增介绍站部署流水线** `pages.yml`：`site/**` 变更时自动发布到 GitHub Pages
 
 ### 测试规模
 
 | 层次 | 数量 |
 |------|------|
-| `core:model` 单元测试 | 75 |
-| `core:data` 单元测试 | 22 |
-| `app` 单元测试 | 50 |
-| Compose UI 测试 | 15 |
+| `core:model` 单元测试 | 85 |
+| `core:data` 单元测试 | 38 |
+| `app` 单元测试 | 125 |
+| Compose UI 测试 | 22 |
+| Roborazzi 视觉回归基线 | 40 |
 
 ---
 

@@ -21,14 +21,18 @@ ui/
 │                  # + DetailState / DetailIntent / DetailSideEffect
 ├── setting/       # SettingScreen, SettingContent, SettingViewModel
 │                  # + SettingSheets, SettingState / SettingIntent / SettingSideEffect
-├── about/         # AboutScreen, AboutContent
+├── about/         # AboutScreen, AboutContent, AboutViewModel
+│                  # + AboutState / AboutIntent / AboutSideEffect
+│                  # + ExternalUrl.kt（下载链接白名单）, VersionInfo.kt
 ├── customtheme/   # CustomThemeScreen, ColorPickerScreen
 │                  # + CustomThemeState / CustomThemeIntent / CustomThemeViewModel
-│                  # + ThemeSlot / ColorPickerComponents / TraditionalColorLabels / HexInput
+│                  # + ThemeSlot / ColorPickerComponents / TraditionalColorLabels
+│                  # + MaterialColorLabels / HexInput
 ├── theme/         # Theme.kt, ThemeConfig.kt, ThemeManager.kt, ThemeLabels.kt
 │                  # + ColorSchemeMapper.kt, AppFont.kt, Type.kt
 │                  # + Spacing.kt, AppShapes.kt
-├── SentenceText.kt     # 标题/朝代/作者的本地化兜底（Compose 与非 Compose 两套）
+├── text/PoemText.kt   # 诗词排版：按真实测量宽度断行
+├── SentenceText.kt    # 标题/朝代/作者的本地化兜底（Compose 与非 Compose 两套）
 └── ContextExtensions.kt   # Context.findActivity()
 ```
 
@@ -41,7 +45,7 @@ ui/
 | 修改历史记录列表 | `history/HistoryScreen.kt`, `history/HistoryViewModel.kt` |
 | 修改诗词详情页 | `detail/DetailScreen.kt`, `detail/DetailViewModel.kt` |
 | 修改设置页面 | `setting/SettingScreen.kt`, `setting/SettingContent.kt`, `setting/SettingSheets.kt` |
-| 修改关于页面 | `about/AboutScreen.kt`, `about/AboutContent.kt` |
+| 修改关于页面 | `about/AboutScreen.kt`, `about/AboutContent.kt`, `about/AboutViewModel.kt` |
 | 修改自定义主题页 | `customtheme/CustomThemeScreen.kt`, `customtheme/CustomThemeViewModel.kt` |
 | 调整通用组件 | `components/AppCard.kt`, `components/SettingRow.kt` |
 | 修改取色器（色盘/HSV/RGB） | `customtheme/ColorPickerComponents.kt` |

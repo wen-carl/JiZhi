@@ -54,6 +54,11 @@
 - **应用字体**：4 种系统字体 + 自定义 ttf/otf 文件（仅作用于 App 内，不影响小组件）
 - **历史保留条数**：可设置保留 100 / 200 / 500 / 1000 条或永久保留
 
+### 关于与更新
+- **关于页**：应用图标、版本号、源码与开源许可链接
+- **检查更新**：查 GitHub Releases，比对版本号后给出 APK 直链
+- **无广告、无数据收集**：全部功能离线可用，数据只存在本机
+
 ## 技术栈
 
 | 类别 | 技术 |
@@ -77,7 +82,9 @@ JiZhi/
 ├── core/
 │   ├── model/                    纯 Kotlin/JVM，零 Android 依赖
 │   │   ├── Sentence.kt               领域模型
-│   │   ├── PoemTypeDetector.kt       诗/词判定
+│   │   ├── PoemType.kt               诗 / 词 枚举
+│   │   ├── PoemTypeDetector.kt       诗词判定
+│   │   ├── LineBreakMode.kt          换行模式枚举
 │   │   ├── LineFormatter.kt          三档换行（唯一实现）
 │   │   ├── Highlighter.kt            短句精确定位
 │   │   ├── TextHighlighter.kt        高亮片段切分
@@ -94,30 +101,35 @@ JiZhi/
 │   │   └── resources/ci_titles.json  词牌库（1237 条 + 272 条别名映射）
 │   └── data/                     Android Library
 │       ├── db/                   Room：实体 / DAO / 数据库 / 转换器 / 迁移 / 领域映射
-│       ├── prefs/                DataStore：token / 小组件缓存 / 用户设置
+│       ├── prefs/                DataStore：token / 当前诗指针 / 用户设置
 │       ├── remote/               Retrofit API 与 DTO
 │       ├── repo/                 仓库接口与实现、历史裁剪
 │       ├── theme/                TonalSchemeBuilder（HCT 派生配色）
 │       ├── di/                   Hilt 模块（含 @IoDispatcher）
 │       └── schemas/              Room 导出的 schema（1.json / 2.json）
-└── app/                          Android Application
-    ├── ui/
-    │   ├── main/                 主屏
-    │   ├── detail/               详情页
-    │   ├── history/              历史页
-    │   ├── setting/              设置页
-    │   ├── customtheme/          自定义主题与取色器
-    │   ├── navigation/           Compose Navigation
-    │   └── theme/                主题、配色映射、字体、本地化标签
-    ├── widget/glance/            Glance 桌面小组件
-    ├── worker/                   WorkManager 定时更新
-    ├── src/sharedTest/           单测与仪器测试共用的假实现
-    ├── src/test/                 单元测试 + 截图测试
-    ├── src/androidTest/          Compose UI 测试
-    └── src/test/screenshots/     Roborazzi 基线图（40 张）
+├── app/                          Android Application
+│   ├── ui/
+│   │   ├── main/                 主屏
+│   │   ├── detail/               详情页
+│   │   ├── history/              历史页
+│   │   ├── setting/              设置页
+│   │   ├── customtheme/          自定义主题与取色器
+│   │   ├── about/                关于页与检查更新
+│   │   ├── components/           通用构件（卡片 / 分组标题 / 分隔线 / 设置行 / 单选面板）
+│   │   ├── text/                 诗词排版（按真实测量宽度断行）
+│   │   ├── navigation/           Compose Navigation
+│   │   └── theme/                主题、配色映射、字体、本地化标签、间距与形状令牌
+│   ├── widget/glance/            Glance 桌面小组件
+│   ├── worker/                   WorkManager 定时更新
+│   ├── src/sharedTest/           单测与仪器测试共用的假实现
+│   ├── src/test/                 单元测试 + 截图测试
+│   ├── src/androidTest/          Compose UI 测试
+│   └── src/test/screenshots/     Roborazzi 基线图（40 张）
+├── baselineprofile/              Baseline Profile 采集（macrobenchmark，需真机）
+├── site/                         介绍站（纯静态，部署到 GitHub Pages）
 ├── config/detekt/                detekt 配置与各模块 baseline
 ├── buildSrc/                     Gradle 约定插件（编译目标 / 静态检查的唯一出处）
-├── tools/build_ci_titles.py      词牌库清洗脚本
+├── tools/                        词牌库清洗 / 站点静态与运行时验收 / 截图采集脚本
 └── docs/superpowers/             设计与计划文档（历史记录）
 ```
 
@@ -129,7 +141,7 @@ JiZhi/
 |------|------|------|
 | `core:model` 单元测试（纯 JVM，毫秒级） | 85 | `./gradlew :core:model:test` |
 | `core:data` 单元测试（Room 转换器 / 迁移 / JSON 契约 / 配色派生） | 38 | `./gradlew :core:data:testDebugUnitTest` |
-| `app` 单元测试（ViewModel 状态机 / 路由 / 主题配置） | 124 | `./gradlew :app:testDebugUnitTest` |
+| `app` 单元测试（ViewModel 状态机 / 路由 / 主题配置） | 125 | `./gradlew :app:testDebugUnitTest` |
 | Compose UI 测试（需设备或模拟器） | 22 | `./gradlew connectedDebugAndroidTest` |
 
 ```bash
@@ -160,7 +172,7 @@ AndroidX 各库自带的 profile 已由 AGP 自动合并进 release APK
 
 单元测试覆盖：诗词判定、词牌库完整性、换行规则、短句高亮、颜色解析与色盘完整性、
 WCAG 对比度、更新周期换算、Room 类型转换器与 v1→v2 迁移、API JSON 契约、
-HCT 配色派生、五个 ViewModel 的全部状态迁移、路由参数转义。
+HCT 配色派生、六个 ViewModel 的全部状态迁移、路由参数转义。
 
 视觉回归覆盖取色器的三个组件（色盘 / HSV 取色器 / RGB 编辑器）在亮暗两套主题下的渲染，
 另有设置页、关于页等页面的基线，合计 40 张，存放在 `app/src/test/screenshots/`。
