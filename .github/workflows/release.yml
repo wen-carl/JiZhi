@@ -27,18 +27,30 @@ jobs:
       #    不能用 `git describe`：远端 tag（v0.0.1 / 00.00.01）都指向
       #    master 这条独立历史线，与 main 没有共同祖先，describe 会失败
       #    并静默回退到 0.00.00，版本号于是永远停在 0.0.1。
-      #    改为取所有 x.y.z（可带 v 前缀）tag 中的最大版本，与历史线无关。
-      #    仓库里同时存在两种写法，计算前统一去掉 v 前缀。
+      #
+      #    也不能用 `git tag --sort=-version:refname`：git 的 version 排序
+      #    把 `v` 前缀的版本名排在前面，于是 v0.0.1 会盖过 00.00.02，
+      #    取到的"最大版本"其实是 0.0.1，算出下一个是 00.00.02 —— 而那个
+      #    tag 早就存在了，流程便拿旧 tag 去建 Release，action 发现
+      #    Release 已存在便什么都不做，**静默成功但没出新包**。
+      #
+      #    改为不依赖 git 的排序：把符合 x.y.z 形态的 tag 全取出，
+      #    去掉 v 前缀后按数值比出最大的那个。
+      #    仓库里同时存在两种写法，比较前统一去掉 v 前缀。
       - name: Get last tag
         id: get_tag
         run: |
-          LAST_TAG=$(git tag --list --sort=-version:refname \
+          LAST_TAG=$(git tag --list \
             | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' \
-            | head -n1)
+            | sed 's/^v//' \
+            | awk -F. '{ printf "%d %d %d %s\n", $1, $2, $3, $0 }' \
+            | sort -k1,1n -k2,2n -k3,3n \
+            | tail -n1 \
+            | cut -d' ' -f4)
           if [ -z "$LAST_TAG" ]; then
             LAST_TAG="0.00.00"
           fi
-          LAST_VERSION="${LAST_TAG#v}"
+          LAST_VERSION="$LAST_TAG"
           echo "last_tag=$LAST_TAG" >> "$GITHUB_OUTPUT"
           echo "last_version=$LAST_VERSION" >> "$GITHUB_OUTPUT"
 
