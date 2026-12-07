@@ -176,10 +176,12 @@ class SettingViewModel @Inject constructor(
                 showColorSheet = false,
                 showCustomColorDialog = false
             )
+            // 文字色同理，但关的是 showCustomTextColorDialog —— 两个对话框
+            // 是各自独立的 state 字段，复制粘贴时漏改会导致对话框不消失
             is SettingIntent.TextColorUpdated -> state.copy(
                 textColor = intent.color,
                 showTextColorSheet = false,
-                showCustomColorDialog = false
+                showCustomTextColorDialog = false
             )
             is SettingIntent.FontUpdated -> state.copy(
                 selectedFontId = intent.fontId,

@@ -116,7 +116,13 @@ class MainViewModel @Inject constructor(
                 sentence = intent.sentence,
                 isFavorite = intent.sentence.isFavorite
             )
-            is MainIntent.FavoriteUpdated -> state.copy(isFavorite = intent.isFavorite)
+            is MainIntent.FavoriteUpdated -> state.copy(
+                isFavorite = intent.isFavorite,
+                // 收藏状态在 State 里有两个落点：isFavorite 与 sentence.isFavorite。
+                // 界面读的是 isFavorite，取反读的是 sentence.isFavorite ——
+                // 只改前者会让下一次取反按旧值算，这一次点击就被吞掉。
+                sentence = state.sentence?.copy(isFavorite = intent.isFavorite)
+            )
             is MainIntent.Shuffled -> state.copy(
                 isShuffling = false,
                 sentence = intent.sentence,
@@ -213,8 +219,10 @@ class MainViewModel @Inject constructor(
 
     private fun toggleFavorite() {
         val sentenceId = currentSentenceId ?: return
-        val currentSentence = _state.value.sentence ?: return
-        val newFavoriteState = !currentSentence.isFavorite
+        // 取反必须读**界面上正在显示的那个状态**（state.isFavorite），
+        // 而不是 state.sentence.isFavorite —— 后者来自网络映射或库快照，
+        // 可能与界面显示的不同步，按它取反会让这次点击被吞掉。
+        val newFavoriteState = !_state.value.isFavorite
 
         viewModelScope.launch {
             try {

@@ -124,6 +124,13 @@ class DefaultSentenceRepository @Inject constructor(
 
     override suspend fun deleteSentence(id: String) = withContext(ioDispatcher) {
         sentenceDao.deleteById(id)
+        // 删掉的正是「当前诗」时，指针不能悬空 ——
+        // 小组件与首页都按这个 id 去库里取，查不到就会各自回落到别处
+        // （小组件退回内置默认句、首页重新去联网拉）。
+        // 与 clearAllHistory / HistoryCleaner 一样，这里把指针一并清掉。
+        if (widgetCache.getCurrentSentenceId() == id) {
+            widgetCache.saveCurrentSentenceId("")
+        }
     }
 
     override suspend fun clearAllHistory() = withContext(ioDispatcher) {
