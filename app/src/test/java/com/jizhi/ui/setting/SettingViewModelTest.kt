@@ -393,6 +393,23 @@ class SettingViewModelTest {
     }
 
     @Test
+    fun `确认自定义文字色后文字色对话框应一并关闭`() {
+        val vm = viewModel()
+        val before = SettingState.initial().copy(
+            showTextColorSheet = true,
+            showCustomTextColorDialog = true
+        )
+
+        val after = vm.reduce(before, SettingIntent.TextColorUpdated(0xFF654321.toInt()))
+
+        assertEquals(0xFF654321.toInt(), after.textColor)
+        assertFalse("文字色块弹层应收起", after.showTextColorSheet)
+        // 文字色与背景色是两个各自独立的对话框字段 ——
+        // 这里若关错成 showCustomColorDialog，文字色的对话框就永远关不掉
+        assertFalse("自定义文字色对话框应一并关闭", after.showCustomTextColorDialog)
+    }
+
+    @Test
     fun `读回设置时当前语言应一并落到状态`() {
         val vm = viewModel()
 

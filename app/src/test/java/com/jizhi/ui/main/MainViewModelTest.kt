@@ -247,4 +247,43 @@ class MainViewModelTest {
         val after = vm.reduce(before, MainIntent.FavoriteUpdated(true))
         assertTrue("收藏写入后应变为已收藏", after.isFavorite)
     }
+
+    @Test
+    fun `收藏翻转后两个状态来源保持一致`() {
+        val vm = viewModel(FakeSentenceRepository())
+
+        val before = MainState.initial().copy(sentence = fakeSentence(id = "s1"))
+        val after = vm.reduce(before, MainIntent.FavoriteUpdated(true))
+
+        // 界面读 isFavorite，取反读 sentence.isFavorite —— 两者必须同步，
+        // 否则下一次取反按旧值算，那一次点击就被吞掉
+        assertTrue("界面显示的收藏标记应翻转", after.isFavorite)
+        assertEquals(
+            "句子上的收藏标记应与界面显示的一致",
+            after.isFavorite,
+            after.sentence?.isFavorite
+        )
+    }
+
+    @Test
+    fun `连续两次收藏切换能回到初始状态`() = runTest(testDispatcher) {
+        val repository = FakeSentenceRepository(listOf(fakeSentence()))
+        val vm = viewModel(repository)
+
+        advanceUntilIdle()
+
+        vm.processIntent(MainIntent.ToggleFavorite)
+        advanceUntilIdle()
+        assertTrue("第一次点击应变为已收藏", vm.state.value.isFavorite)
+
+        // 关键回归：取反读的是 state.isFavorite，
+        // 若它与 sentence.isFavorite 不同步，这一次点击会被吞掉
+        vm.processIntent(MainIntent.ToggleFavorite)
+        advanceUntilIdle()
+        assertFalse("第二次点击应回到未收藏", vm.state.value.isFavorite)
+        assertFalse(
+            "仓库里的收藏标记也应跟着回退",
+            repository.sentences.value.first().isFavorite
+        )
+    }
 }
