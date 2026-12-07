@@ -101,6 +101,11 @@ fun BackgroundColorOption.label(): String = when (color) {
     0x80FFFFFF.toInt() -> stringResource(R.string.color_semi_white)
     0xFFFFCDD2.toInt() -> stringResource(R.string.color_light_red)
     0xFFFFD54F.toInt() -> stringResource(R.string.color_gold)
+    // 文字色预设与背景色预设不是同一组色值 —— 下面三个只出现在文字色里，
+    // 漏掉就会 fallthrough 到「自定义颜色」，把内置预设说成自定义
+    0xFFE0E0E0.toInt() -> stringResource(R.string.color_light_gray)
+    0xFFBBDEFB.toInt() -> stringResource(R.string.color_light_blue)
+    0xFFC8E6C9.toInt() -> stringResource(R.string.color_light_green)
     else -> stringResource(R.string.custom_color)
 }
 

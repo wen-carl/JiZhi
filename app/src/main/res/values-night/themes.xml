@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!--
+      夜间版本的平台主题。
+
+      应用内可以手动锁亮/锁暗，而平台主题只认系统的夜间模式 ——
+      这两者不可能完全对齐。这里加夜间版本是为了消除**冷启动那一帧**的白闪：
+      暗色主题下窗口底色若固定为浅色，Compose 还没画上去时会闪一下白边。
+
+      只影响窗口底色与系统控件的默认配色，App 内的实际配色仍由 JiZhiTheme 决定。
+    -->
+    <style name="Theme.JiZhi" parent="android:Theme.Material.NoActionBar" />
+</resources>

@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.jizhi.LocaleManager
 import com.jizhi.core.data.db.JiZhiDatabase
 import com.jizhi.core.data.db.SentenceEntity
 import com.jizhi.core.data.prefs.DEFAULT_HISTORY_KEEP_COUNT
+import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.repo.HistoryCleaner
 import com.jizhi.core.model.PaletteId
 import com.jizhi.core.model.ThemeMode
@@ -100,7 +102,11 @@ class SettingViewModelTest {
         // 把偏好读写的调度器也换成测试调度器，
         // 否则 withContext(Dispatchers.IO) 会跑在真实线程上，时序不可控
         widgetPreferences = preferences,
-        historyCleaner = HistoryCleaner(database.sentenceDao(), Dispatchers.IO)
+        historyCleaner = HistoryCleaner(
+            database.sentenceDao(),
+            WidgetCache(context),
+            Dispatchers.IO
+        )
     ).also { viewModelStore.put("vm", it) }
 
     /**
@@ -162,7 +168,7 @@ class SettingViewModelTest {
         assertEquals("serif", state.selectedFontId)
         assertTrue("加载前字体列表为空", state.fontOptions.isEmpty())
         assertFalse(state.showIntervalSheet)
-        assertFalse(state.showThemeModeSheet)
+        assertEquals("未切换语言前跟随系统", "system", state.currentLanguage)
 
         // 等设置加载完：DataStore 的读取跑在真实 IO 上，
         // 不等它的话用例结束时还有读取在飞，恢复时会跟下一个用例的 setMain 撞上
@@ -202,7 +208,6 @@ class SettingViewModelTest {
         assertEquals("主题管理器应立即生效", target, ThemeManager.config.value.mode)
         assertEquals("已持久化的主题配置也应更新", target, ThemeManager.persisted.mode)
         assertEquals("状态应同步", target, vm.state.value.themeMode)
-        assertFalse("选择面板应收起", vm.state.value.showThemeModeSheet)
     }
 
     @Test
@@ -295,7 +300,8 @@ class SettingViewModelTest {
                 backgroundColor = 0x11223344,
                 textColor = 0x55667788,
                 fontOptions = emptyList(),
-                selectedFontId = "kaiti"
+                selectedFontId = "kaiti",
+                currentLanguage = "system"
             )
         )
 
@@ -307,6 +313,7 @@ class SettingViewModelTest {
         assertEquals(0x11223344, next.backgroundColor)
         assertEquals(0x55667788, next.textColor)
         assertEquals("kaiti", next.selectedFontId)
+        assertEquals("system", next.currentLanguage)
     }
 
     @Test
@@ -331,10 +338,97 @@ class SettingViewModelTest {
         val vm = viewModel()
         val before = SettingState.initial()
 
-        val opened = vm.reduce(before, SettingIntent.ShowThemeModeSheet)
-        assertTrue("亮暗模式面板应打开", opened.showThemeModeSheet)
+        val opened = vm.reduce(before, SettingIntent.ShowIntervalSheet)
+        assertTrue("更新频率面板应打开", opened.showIntervalSheet)
 
-        val closed = vm.reduce(opened, SettingIntent.HideThemeModeSheet)
-        assertFalse("亮暗模式面板应收起", closed.showThemeModeSheet)
+        val closed = vm.reduce(opened, SettingIntent.HideIntervalSheet)
+        assertFalse("更新频率面板应收起", closed.showIntervalSheet)
+    }
+
+    @Test
+    fun `归约函数在切换语言后更新当前语言`() {
+        val vm = viewModel()
+
+        val next = vm.reduce(
+            SettingState.initial(),
+            SettingIntent.LanguageChanged("english")
+        )
+
+        assertEquals("english", next.currentLanguage)
+    }
+
+    @Test
+    fun `切换语言的意图经状态机后应更新当前语言`() = runTest(testDispatcher) {
+        val vm = viewModel()
+        awaitState(vm) { it.fontOptions.isNotEmpty() }
+
+        // 走完整的 processIntent 路径：SetLanguage → 落盘 → LanguageChanged → 状态
+        vm.processIntent(SettingIntent.SetLanguage("english"))
+        advanceUntilIdle()
+
+        val state = awaitState(vm) { it.currentLanguage == "english" }
+        assertEquals("english", state.currentLanguage)
+        assertEquals(
+            "语言应已落盘",
+            "english",
+            LocaleManager.getLanguageSetting(context)
+        )
+    }
+
+    @Test
+    fun `确认自定义颜色后对话框应一并关闭`() {
+        val vm = viewModel()
+        val before = SettingState.initial().copy(
+            showColorSheet = true,
+            showCustomColorDialog = true
+        )
+
+        // 用户意图不改状态（要先落盘），色值由内部意图带回
+        val after = vm.reduce(before, SettingIntent.BackgroundColorUpdated(0xFF123456.toInt()))
+
+        assertEquals(0xFF123456.toInt(), after.backgroundColor)
+        assertFalse("色块弹层应收起", after.showColorSheet)
+        // 否则色值落盘、底层弹层收起，对话框却还开着，用户得再点一次「取消」
+        assertFalse("自定义颜色对话框应一并关闭", after.showCustomColorDialog)
+    }
+
+    @Test
+    fun `确认自定义文字色后文字色对话框应一并关闭`() {
+        val vm = viewModel()
+        val before = SettingState.initial().copy(
+            showTextColorSheet = true,
+            showCustomTextColorDialog = true
+        )
+
+        val after = vm.reduce(before, SettingIntent.TextColorUpdated(0xFF654321.toInt()))
+
+        assertEquals(0xFF654321.toInt(), after.textColor)
+        assertFalse("文字色块弹层应收起", after.showTextColorSheet)
+        // 文字色与背景色是两个各自独立的对话框字段 ——
+        // 这里若关错成 showCustomColorDialog，文字色的对话框就永远关不掉
+        assertFalse("自定义文字色对话框应一并关闭", after.showCustomTextColorDialog)
+    }
+
+    @Test
+    fun `读回设置时当前语言应一并落到状态`() {
+        val vm = viewModel()
+
+        val next = vm.reduce(
+            SettingState.initial(),
+            SettingIntent.SettingsLoaded(
+                selectedInterval = 1f,
+                historyKeepCount = 500,
+                themeMode = ThemeMode.SYSTEM,
+                themePalette = PaletteId.WALLPAPER,
+                selectedLineBreakMode = 0,
+                backgroundColor = 0,
+                textColor = 0,
+                fontOptions = emptyList(),
+                selectedFontId = "serif",
+                currentLanguage = "chinese"
+            )
+        )
+
+        assertEquals("chinese", next.currentLanguage)
     }
 }

@@ -8,14 +8,12 @@ import androidx.lifecycle.viewModelScope
 import com.jizhi.R
 import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.prefs.WidgetPreferences
-import com.jizhi.core.data.prefs.toDomain
 import com.jizhi.core.data.repo.SentenceRepository
 import com.jizhi.core.model.Sentence
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -51,6 +49,11 @@ class MainViewModel @Inject constructor(
                 processIntent(MainIntent.LineBreakModeChanged(mode))
             }
         }
+
+        // 首屏加载放在 ViewModel 而不是界面里 —— 进程内只跑一次。
+        // 此前它挂在 MainScreen 的 LaunchedEffect 上，而组合会随导航
+        // 销毁重建：从详情页或设置页返回时 effect 重跑，诗就被重新拉了一遍。
+        viewModelScope.launch { loadInitialSentence() }
     }
 
     fun processIntent(intent: MainIntent) {
@@ -64,7 +67,6 @@ class MainViewModel @Inject constructor(
 
         // 2. 副作用
         when (intent) {
-            is MainIntent.LoadTodaySentence -> loadTodaySentence(intent.fromWidget)
             is MainIntent.ToggleFavorite -> toggleFavorite()
             is MainIntent.Shuffle -> if (!before.isShuffling) shuffle()
             is MainIntent.Refresh -> if (!before.isRefreshing) refresh()
@@ -72,7 +74,6 @@ class MainViewModel @Inject constructor(
             is MainIntent.NavigateToHistory -> navigateToHistory()
             is MainIntent.NavigateToSettings -> navigateToSettings()
             // 内部意图只改状态，没有副作用
-            is MainIntent.LoadStarted,
             is MainIntent.LoadSucceeded,
             is MainIntent.LoadFailed,
             is MainIntent.SentenceUpdated,
@@ -97,8 +98,6 @@ class MainViewModel @Inject constructor(
             // 用户意图：换一句 / 刷新先打开「进行中」标记
             is MainIntent.Shuffle -> state.copy(isShuffling = true)
             is MainIntent.Refresh -> state.copy(isRefreshing = true)
-            // 用户意图：加载入口把页面切到加载态
-            is MainIntent.LoadTodaySentence -> state.copy(isLoading = true, isWidgetMode = intent.fromWidget)
             // 用户意图：收藏要等仓库写成功才翻转，所以这里不改状态
             is MainIntent.ToggleFavorite -> state
             is MainIntent.NavigateToDetail -> state
@@ -106,7 +105,6 @@ class MainViewModel @Inject constructor(
             is MainIntent.NavigateToSettings -> state
 
             // 内部意图：副作用的结果回灌
-            is MainIntent.LoadStarted -> state.copy(isLoading = true)
             is MainIntent.LoadSucceeded -> state.copy(
                 isLoading = false,
                 sentence = intent.sentence,
@@ -118,7 +116,13 @@ class MainViewModel @Inject constructor(
                 sentence = intent.sentence,
                 isFavorite = intent.sentence.isFavorite
             )
-            is MainIntent.FavoriteUpdated -> state.copy(isFavorite = intent.isFavorite)
+            is MainIntent.FavoriteUpdated -> state.copy(
+                isFavorite = intent.isFavorite,
+                // 收藏状态在 State 里有两个落点：isFavorite 与 sentence.isFavorite。
+                // 界面读的是 isFavorite，取反读的是 sentence.isFavorite ——
+                // 只改前者会让下一次取反按旧值算，这一次点击就被吞掉。
+                sentence = state.sentence?.copy(isFavorite = intent.isFavorite)
+            )
             is MainIntent.Shuffled -> state.copy(
                 isShuffling = false,
                 sentence = intent.sentence,
@@ -130,101 +134,60 @@ class MainViewModel @Inject constructor(
             is MainIntent.LineBreakModeChanged -> state.copy(lineBreakMode = intent.mode)
         }
 
-    private fun loadTodaySentence(fromWidget: Boolean) {
-        if (fromWidget) {
-            loadFromWidget()
-        } else {
-            loadFromApi()
+    /**
+     * 首屏加载 —— 进程内只跑一次
+     *
+     * 三个来源依次尝试，任何一个成功就停：
+     *
+     * ① 当前诗（小组件当前展示的那首）—— 首页与小组件显示同一首
+     * ② 服务端今日推荐
+     * ③ 本地历史 —— 离线兜底，避免整个页面变成错误页
+     */
+    private suspend fun loadInitialSentence() {
+        repository.getCurrentSentence()?.let { sentence ->
+            applySentence(sentence)
+            return
         }
-    }
 
-    private fun loadFromWidget() {
-        viewModelScope.launch {
-            try {
-                val widgetData = widgetCache.getSentenceDetail()
-                if (widgetData != null && widgetData.content.isNotEmpty()) {
-                    currentSentenceId = widgetData.id
-
-                    if (widgetData.id.isNotEmpty()) {
-                        val sentence = repository.getSentenceById(widgetData.id)
-                        if (sentence != null) {
-                            processIntent(MainIntent.LoadSucceeded(sentence))
-                            startSentenceListener(sentence.id)
-                        } else {
-                            val fallback = widgetData.toDomain()
-                            processIntent(MainIntent.LoadSucceeded(fallback))
-                        }
-                    } else {
-                        val fallback = widgetData.toDomain()
-                        processIntent(MainIntent.LoadSucceeded(fallback))
-                    }
-                } else {
-                    loadFromHistory()
-                }
-            } catch (e: Exception) {
-                loadFromHistory()
+        repository.getTodaySentence()
+            .onSuccess { sentence ->
+                applySentence(sentence)
+                setCurrentSentence(sentence)
+                updateWidget()
             }
-        }
-    }
-
-    private fun loadFromHistory() {
-        viewModelScope.launch {
-            try {
-                val sentence = repository.getRandomSentenceFromHistory()
-                if (sentence != null) {
-                    currentSentenceId = sentence.id
-                    processIntent(MainIntent.LoadSucceeded(sentence))
-                    startSentenceListener(sentence.id)
+            .onFailure { e ->
+                val fallback = repository.getRandomSentenceFromHistory()
+                if (fallback != null) {
+                    applySentence(fallback)
                 } else {
-                    processIntent(MainIntent.LoadFailed(context.getString(R.string.error_no_data)))
-                }
-            } catch (e: Exception) {
-                processIntent(MainIntent.LoadFailed(context.getString(R.string.error_load_failed)))
-            }
-        }
-    }
-
-    private fun loadFromApi() {
-        viewModelScope.launch {
-            processIntent(MainIntent.LoadStarted)
-
-            repository.getTodaySentence()
-                .onSuccess { sentence ->
-                    // 仓库已经完成「网络 DTO → 领域模型」的映射，
-                    // 这里不再重复映射一次。
-                    processIntent(MainIntent.LoadSucceeded(sentence))
-                    currentSentenceId = sentence.id
-                    startSentenceListener(sentence.id)
-                    updateWidget()
-                    saveToWidget(sentence)
-                }
-                .onFailure { e ->
                     processIntent(
                         MainIntent.LoadFailed(
-                            // 服务端返回的错误原因优先显示 —— core:data 已不再产出中文文案，
-                            // 这里透传 e.message 不会破坏本地化；
-                            // 拿不到原因时回落到本地化文案
                             e.message?.takeIf { msg -> msg.isNotBlank() }
                                 ?: context.getString(R.string.error_network_request_failed)
                         )
                     )
                 }
-        }
+            }
     }
 
-    private fun saveToWidget(sentence: Sentence) {
-        viewModelScope.launch {
-            widgetCache.saveTodaySentence(
-                id = sentence.id,
-                content = sentence.content,
-                originContentList = sentence.originContentList,
-                translateList = sentence.translateList,
-                title = sentence.title,
-                dynasty = sentence.dynasty,
-                author = sentence.author,
-                isFavorite = sentence.isFavorite
-            )
-        }
+    /** 把一条诗句落到状态上，并开始监听它的收藏变化 */
+    private fun applySentence(sentence: Sentence) {
+        currentSentenceId = sentence.id
+        processIntent(MainIntent.LoadSucceeded(sentence))
+        startSentenceListener(sentence.id)
+    }
+
+    /**
+     * 把「当前诗」指向这一句
+     *
+     * 只记 id —— 诗的正文与收藏状态都在 Room 里，
+     * 小组件与首页都按这个指针去库里取，两边显示的自然是同一首。
+     *
+     * 必须在刷新小组件**之前**完成：小组件渲染时按这个指针去库里取诗，
+     * 指针还没写好就会渲染出上一首。
+     */
+    private suspend fun setCurrentSentence(sentence: Sentence) {
+        widgetCache.saveCurrentSentenceId(sentence.id)
     }
 
     private fun updateWidget() {
@@ -256,18 +219,14 @@ class MainViewModel @Inject constructor(
 
     private fun toggleFavorite() {
         val sentenceId = currentSentenceId ?: return
-        val currentSentence = _state.value.sentence ?: return
-        val newFavoriteState = !currentSentence.isFavorite
+        // 取反必须读**界面上正在显示的那个状态**（state.isFavorite），
+        // 而不是 state.sentence.isFavorite —— 后者来自网络映射或库快照，
+        // 可能与界面显示的不同步，按它取反会让这次点击被吞掉。
+        val newFavoriteState = !_state.value.isFavorite
 
         viewModelScope.launch {
             try {
                 repository.updateFavorite(sentenceId, newFavoriteState)
-                // 只有小组件当前展示的也是这句时才更新它的收藏标记 ——
-                // 否则在 App 里收藏别的句子会抹掉小组件那条的收藏状态
-                val cached = widgetCache.getSentenceDetail()
-                if (cached?.id == sentenceId) {
-                    widgetCache.updateFavorite(newFavoriteState)
-                }
                 // 收藏写成功之后才翻转状态 —— 写失败时页面不该显示已收藏
                 processIntent(MainIntent.FavoriteUpdated(newFavoriteState))
             } catch (e: Exception) {
@@ -295,10 +254,26 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    /**
+     * 刷新 —— 重新向服务端拉取今日推荐
+     *
+     * 刷新期间**不清空页面**：旧诗留在屏幕上，新诗到了再换。
+     * 此前这里会发一个「进入加载态」的意图，整页被 loading 盖住。
+     */
     private fun refresh() {
-        loadFromApi()
         viewModelScope.launch {
-            delay(1000)
+            repository.getTodaySentence()
+                .onSuccess { sentence ->
+                    applySentence(sentence)
+                    setCurrentSentence(sentence)
+                    updateWidget()
+                }
+                .onFailure { e ->
+                    reportFailure(
+                        e.message?.takeIf { msg -> msg.isNotBlank() }
+                            ?: context.getString(R.string.error_network_request_failed)
+                    )
+                }
             processIntent(MainIntent.RefreshFinished)
         }
     }
@@ -312,18 +287,44 @@ class MainViewModel @Inject constructor(
     private fun shuffle() {
         viewModelScope.launch {
             val currentId = _state.value.sentence?.id ?: ""
-            val sentence = repository.getRandomSentenceFromHistoryExcluding(currentId)
+            val sentence = repository.getRandomSentenceFromHistory(excludingId = currentId)
 
             if (sentence == null) {
                 // 历史为空，退回拉取今日
                 processIntent(MainIntent.ShuffleExhausted)
-                loadFromApi()
+                repository.getTodaySentence()
+                    .onSuccess { fetched ->
+                        applySentence(fetched)
+                        setCurrentSentence(fetched)
+                        updateWidget()
+                    }
+                    .onFailure { e ->
+                        reportFailure(
+                            e.message?.takeIf { msg -> msg.isNotBlank() }
+                                ?: context.getString(R.string.error_network_request_failed)
+                        )
+                    }
                 return@launch
             }
 
             processIntent(MainIntent.Shuffled(sentence))
             currentSentenceId = sentence.id
             startSentenceListener(sentence.id)
+        }
+    }
+
+    /**
+     * 上报一次失败
+     *
+     * 屏幕上已经有诗时，只提示一句 —— 诗留在原位，不把整页换成错误页。
+     * 刷新失败不是「没有内容可显示」，旧诗仍然有效。
+     * 只有一屏空空如也时，才值得摆出整页的错误与重试按钮。
+     */
+    private suspend fun reportFailure(message: String) {
+        if (_state.value.sentence != null) {
+            _sideEffect.emit(MainSideEffect.ShowToast(message))
+        } else {
+            processIntent(MainIntent.LoadFailed(message))
         }
     }
 

@@ -1,7 +1,6 @@
 package com.jizhi.core.data.prefs
 
 import android.content.Context
-import android.graphics.Typeface
 import com.jizhi.core.data.di.IoDispatcher
 import com.jizhi.core.model.FontOption
 import com.jizhi.core.model.FontOptions
@@ -30,6 +29,12 @@ class DefaultWidgetPreferences @Inject constructor(
     // Hilt 注入时会用 @IoDispatcher 绑定替换它。
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : WidgetPreferences {
+
+    // ==================== 快照 ====================
+
+    override suspend fun getWidgetSnapshot(): WidgetSnapshot = withContext(ioDispatcher) {
+        DataStoreManager.getWidgetSnapshot(context)
+    }
 
     // ==================== 换行模式 ====================
 
@@ -169,27 +174,4 @@ class DefaultWidgetPreferences @Inject constructor(
 
     /** 默认保留条数 */
     override val defaultHistoryKeepCount: Int get() = HistoryKeepCountOptions.DEFAULT
-
-    // ==================== Typeface ====================
-
-    /**
-     * 构造 Typeface
-     *
-     * 自定义字体走文件路径；系统字体走字族名。
-     */
-    override fun getTypeface(fontOption: FontOption?): Typeface =
-        if (fontOption?.isCustom == true && fontOption.fontPath != null) {
-            try {
-                Typeface.createFromFile(fontOption.fontPath)
-            } catch (e: Exception) {
-                Typeface.DEFAULT
-            }
-        } else {
-            when (fontOption?.fontFamily) {
-                "sans-serif" -> Typeface.SANS_SERIF
-                "serif" -> Typeface.SERIF
-                "monospace" -> Typeface.MONOSPACE
-                else -> Typeface.DEFAULT
-            }
-        }
 }

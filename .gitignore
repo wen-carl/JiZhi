@@ -11,10 +11,12 @@
 *.class
 
 # Generated files
-bin/
-gen/
-out/
-release/
+# 锚到仓库根 —— 否则会误伤 app/src/release/ 这类合法的源码目录
+# （Baseline Profile 的采集产物就落在 app/src/release/generated/ 下，必须能入库）
+/bin/
+/gen/
+/out/
+/release/
 
 # Gradle files
 .gradle/
@@ -58,6 +60,8 @@ keystore.properties
 .externalNativeBuild/
 .cxx/
 
+.playwright-mcp
+
 # Google Services (e.g. APIs or Firebase)
 google-services.json
 
@@ -84,5 +88,7 @@ Thumbs.db
 .kotlin
 .gitnexus
 .claude
+__pycache__/
+*.pyc
 /.idea/kotlinc.xml
 /.idea/inspectionProfiles/Project_Default.xml

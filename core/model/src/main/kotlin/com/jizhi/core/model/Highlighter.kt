@@ -20,6 +20,9 @@ object Highlighter {
     /** 回退匹配时使用的最短字符数 */
     private const val FALLBACK_LENGTH = 4
 
+    /** 回退命中后，后续至少还要对上这么多个字母 */
+    private const val MIN_CONTINUATION = 2
+
     /**
      * 在 [text] 中定位 [highlight] 对应的精确区间
      *
@@ -31,10 +34,23 @@ object Highlighter {
         val pattern = buildPattern(highlight) ?: return null
 
         val match = pattern.find(text) ?: run {
-            // 回退：用短句开头若干字匹配，命中范围仍为精确区间
-            if (highlight.length < FALLBACK_LENGTH) return null
-            val shortened = buildPattern(highlight.take(FALLBACK_LENGTH)) ?: return null
-            shortened.find(text) ?: return null
+            // 回退：用短句开头若干字匹配。
+            //
+            // 但只对上开头几个字太松 ——「峨眉山月」这样的四字组合在古诗里
+            // 随处可见，会把毫不相干的句子也标成高亮（详情页里表现为
+            // 某一句被莫名其妙拆成三行）。所以回退命中之后还要核对
+            // 后续字母能否继续对上，对不上就宁可不高亮。
+            //
+            // 取的是短句的**前 FALLBACK_LENGTH 个字**，不是前几个字符：
+            // 前几个字符里若夹着标点，匹配到的字就不足 FALLBACK_LENGTH 个，
+            // 续接核对却按「已经对上 FALLBACK_LENGTH 个字」往后数，
+            // 会漏掉一个字 —— 该高亮的不高亮。
+            val letters = highlight.filter { it.isLetterOrDigit() }
+            if (letters.length < FALLBACK_LENGTH) return null
+            val shortened = buildPattern(letters.take(FALLBACK_LENGTH)) ?: return null
+            val candidate = shortened.find(text) ?: return null
+            if (!continuesAfter(text, candidate.range.last + 1, letters)) return null
+            candidate
         }
 
         // 正则构造时过滤掉了标点，因此匹配区间不含短句末尾的标点。
@@ -45,6 +61,36 @@ object Highlighter {
             end++
         }
         return match.range.first..end
+    }
+
+    /**
+     * 回退命中之后，核对短句的后续字母能否继续对上
+     *
+     * [letters] 是短句里去掉标点后的字母序列；前 [FALLBACK_LENGTH] 个已经
+     * 由回退模式对上，从第 FALLBACK_LENGTH 个继续往后核对。
+     *
+     * 只允许跳过标点与空白 —— 遇到别的字母就说明这里不是短句的落点。
+     */
+    private fun continuesAfter(text: String, from: Int, letters: String): Boolean {
+        if (letters.length <= FALLBACK_LENGTH) return true
+
+        var index = from
+        var matched = 0
+        for (i in FALLBACK_LENGTH until letters.length) {
+            val expected = letters[i]
+            while (index < text.length && text[index] != expected) {
+                if (!text[index].isLetterOrDigit()) {
+                    index++
+                    continue
+                }
+                return false
+            }
+            if (index >= text.length) return false
+            index++
+            matched++
+            if (matched >= MIN_CONTINUATION) return true
+        }
+        return matched >= MIN_CONTINUATION
     }
 
     /**

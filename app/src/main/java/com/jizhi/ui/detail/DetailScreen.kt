@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,7 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -56,9 +58,9 @@ import com.jizhi.core.model.LineBreakMode
 import com.jizhi.core.model.PoemType
 import com.jizhi.core.model.PoemTypeDetector
 import com.jizhi.core.model.Sentence
-import com.jizhi.core.model.TextHighlighter
 import com.jizhi.ui.dynastyAuthorLabel
 import com.jizhi.ui.sentenceTitleLabel
+import com.jizhi.ui.text.rememberHighlightedSegments
 import com.jizhi.ui.theme.LocalAppFontFamily
 import kotlinx.coroutines.flow.collectLatest
 
@@ -374,10 +376,20 @@ private fun DetailContent(
                         sentence.matchTags.split(",").forEach { tag ->
                             val trimmedTag = tag.trim()
                             if (trimmedTag.isNotEmpty()) {
-                                SuggestionChip(
-                                    onClick = { },
-                                    label = { Text(trimmedTag) }
-                                )
+                                // 标签只是展示，不是操作 —— 用 Chip 会让读屏
+                                // 播报成「可点击的按钮」，点下去却毫无反应。
+                                // 所以用静态的圆角标签代替。
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                ) {
+                                    Text(
+                                        text = trimmedTag,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -396,28 +408,56 @@ private fun PoemContent(
     lineBreakMode: LineBreakMode,
     modifier: Modifier = Modifier
 ) {
+    // 测量用的样式必须与实际渲染的样式一致，否则量出来的宽度对不上
+    val baseStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontSize = 24.sp,
+        fontFamily = LocalAppFontFamily.current,
+        lineHeight = 36.sp
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.fillMaxWidth()
     ) {
-        originLines.forEach { line ->
-            // 先在整行上定位短句，再切分 —— 切分后的片段比短句短，
-            // 拿短句去片段里找必然失配，高亮就完全不出现
-            val segments = remember(line, highlightedContent, lineBreakMode) {
-                TextHighlighter.splitSegments(line, highlightedContent, lineBreakMode)
-            }
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val maxWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
 
-            segments.forEach { segment ->
-                Text(
-                    text = highlightStyle(segment),
-                    fontSize = 24.sp,
-                    fontFamily = LocalAppFontFamily.current,
-                    textAlign = TextAlign.Center,
-                    lineHeight = 36.sp
-                )
-            }
+            // 必须用 Column 逐行堆叠 —— BoxWithConstraints 的内容区是 Box 语义，
+            // 多个 Text 直接放进去会叠在同一个位置上。
+            //
+            // 这一层 Column 必须自己撑满宽度：BoxWithConstraints 的
+            // propagateMinConstraints 默认是 false，它给内容的约束是
+            // copyMaxDimensions() —— minWidth = 0。不撑满的话 Column 只按
+            // 最宽那行收缩，再被摆到盒子的左上角（contentAlignment 默认 TopStart），
+            // 里面的 horizontalAlignment 就只是在这条窄列里居中，
+            // 整块诗看起来仍然是贴左的。
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                originLines.forEach { line ->
+                    // 先在整行上定位短句，再切分 —— 切分后的片段比短句短，
+                    // 拿短句去片段里找必然失配，高亮就完全不出现
+                    val segments = rememberHighlightedSegments(
+                        line = line,
+                        highlight = highlightedContent,
+                        mode = lineBreakMode,
+                        style = baseStyle,
+                        maxWidthPx = maxWidthPx
+                    )
 
-            Spacer(modifier = Modifier.height(8.dp))
+                    segments.forEach { segment ->
+                        Text(
+                            text = highlightStyle(segment),
+                            fontSize = 24.sp,
+                            fontFamily = LocalAppFontFamily.current,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 36.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
         }
     }
 }
@@ -429,25 +469,42 @@ private fun CiContent(
     lineBreakMode: LineBreakMode,
     modifier: Modifier = Modifier
 ) {
+    val baseStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontSize = 22.sp,
+        fontFamily = LocalAppFontFamily.current,
+        lineHeight = 36.sp
+    )
     Column(modifier = modifier.fillMaxWidth()) {
-        originLines.forEach { line ->
-            // 词以标点为界分行是固有排版；其余两档换行模式同样走 LineFormatter
-            val segments = remember(line, highlightedContent, lineBreakMode) {
-                TextHighlighter.splitSegments(line, highlightedContent, lineBreakMode)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val maxWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
+
+            // 必须用 Column 逐行堆叠 —— BoxWithConstraints 的内容区是 Box 语义，
+            // 多个 Text 直接放进去会叠在同一个位置上
+            Column {
+                originLines.forEach { line ->
+                    // 词以标点为界分行是固有排版；其余两档换行模式同样走测量版断行
+                    val segments = rememberHighlightedSegments(
+                        line = line,
+                        highlight = highlightedContent,
+                        mode = lineBreakMode,
+                        style = baseStyle,
+                        maxWidthPx = maxWidthPx
+                    )
+
+                    segments.forEach { segment ->
+                        Text(
+                            text = highlightStyle(segment),
+                            fontSize = 22.sp,
+                            fontFamily = LocalAppFontFamily.current,
+                            lineHeight = 36.sp
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
             }
-
-            segments.forEach { segment ->
-                Text(
-                    text = highlightStyle(segment),
-                    fontSize = 22.sp,
-                    fontFamily = LocalAppFontFamily.current,
-                    lineHeight = 36.sp
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
@@ -456,7 +513,7 @@ private fun CiContent(
  * 片段的视觉样式
  *
  * 高亮的是「今日短句」本身 —— 用主题色 + 加粗双重强调。
- * 短句在全文中的位置由 [TextHighlighter] 在**整行**上定位后再切分，
+ * 短句在全文中的位置由 `TextHighlighter` 在**整行**上定位后再切分，
  * 因此这里只需按片段携带的区间着色。
  */
 @Composable

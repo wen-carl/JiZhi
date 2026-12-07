@@ -26,9 +26,15 @@ class FakeSentenceRepository(
     var networkCallCount = 0
         private set
 
+    /** 让之后的网络请求一律失败 —— 用来测「刷新失败时旧诗留在屏幕上」 */
+    var failRequests: Boolean = false
+
     override suspend fun getTodaySentence(): Result<Sentence> {
         networkCalled = true
         networkCallCount++
+        if (failRequests) {
+            return Result.failure(Exception("网络不可用"))
+        }
         val sentence = sentences.value.firstOrNull()
             ?: return Result.failure(Exception("无数据"))
         // 与真实仓库保持一致：
@@ -41,6 +47,14 @@ class FakeSentenceRepository(
             )
         )
     }
+
+    /**
+     * 「当前诗」就是假仓库里的第一条
+     *
+     * 真实实现读的是小组件当前指向的那条；测试里没有小组件，
+     * 直接给出唯一的那条即可 —— 首屏因此是确定的，不依赖设备状态。
+     */
+    override suspend fun getCurrentSentence(): Sentence? = sentences.value.firstOrNull()
 
     override fun getAllSentences(): Flow<List<Sentence>> = sentences
 
@@ -60,12 +74,11 @@ class FakeSentenceRepository(
         sentences.value = emptyList()
     }
 
-    override suspend fun getRandomSentenceFromHistory(): Sentence? =
-        sentences.value.randomOrNull()
-
-    override suspend fun getRandomSentenceFromHistoryExcluding(excludeId: String): Sentence? =
-        sentences.value.filterNot { it.id == excludeId }.randomOrNull()
-            ?: sentences.value.randomOrNull()
+    override suspend fun getRandomSentenceFromHistory(excludingId: String?): Sentence? {
+        val list = sentences.value
+        if (excludingId == null) return list.randomOrNull()
+        return list.filterNot { it.id == excludingId }.randomOrNull() ?: list.randomOrNull()
+    }
 
     override suspend fun updateFavorite(id: String, isFavorite: Boolean) {
         sentences.value = sentences.value.map {

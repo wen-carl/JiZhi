@@ -25,6 +25,9 @@ object NavRoutes {
     /** 选色页 —— 色盘 + 取色器 + RGB 输入 */
     const val COLOR_PICKER = "color_picker"
 
+    /** 关于页 —— 版本、简介、介绍页链接、检查更新 */
+    const val ABOUT = "about"
+
     /**
      * 详情页路由模板
      *

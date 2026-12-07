@@ -29,47 +29,57 @@ object TextHighlighter {
      *
      * @param line 整行原文
      * @param highlight 短句（今日推送的那一句）
-     * @param mode 换行模式 —— 决定短句内部是否按标点再断行
+     * @param mode 换行模式 —— 决定短句内部怎么断行
+     * @param fits 判断一段文字能否排成一行；第二个参数是它在**这一段**里
+     *   被加粗高亮的区间（null 表示无高亮）
      */
     fun splitSegments(
         line: String,
         highlight: String,
-        mode: LineBreakMode
+        mode: LineBreakMode,
+        fits: (String, IntRange?) -> Boolean = { _, _ -> true }
     ): List<HighlightedSegment> {
-        if (highlight.isEmpty() || line.isEmpty()) {
-            return plainSegments(line, mode)
+        if (line.isEmpty()) return emptyList()
+
+        val highlightRange = if (highlight.isEmpty()) null else Highlighter.find(line, highlight)
+
+        // 先按换行模式把整行断好，再在每一行内部算高亮区间。
+        //
+        // 高亮是**着色**，不该影响断行 —— 此前先按高亮边界把行切成
+        // 「高亮前 / 高亮 / 高亮后」三段，再各自断行，
+        // 于是高亮一旦落在句中某个字上，这一行就被拆成了三行。
+        val ranges = LineFormatter.breakIntoRanges(line, mode) { segment, range ->
+            // 把高亮在**这一段**里的区间交给调用方 ——
+            // 高亮是加粗的，更宽，判定「放不放下得下」时必须按加粗后的样子量，
+            // 否则判定说放得下、渲染却折了行。
+            fits(segment, highlightRange?.let { localHighlight(range, it) })
         }
 
-        val range = Highlighter.find(line, highlight)
-            ?: return plainSegments(line, mode)
-
-        val before = line.substring(0, range.first)
-        val matched = line.substring(range.first, range.last + 1)
-        val after = line.substring(range.last + 1)
-
-        val segments = mutableListOf<HighlightedSegment>()
-
-        // 短句之前
-        plainSegments(before, mode).forEach { segments.add(it) }
-
-        // 短句本身 —— 整段高亮，内部按模式断行（各行都继承高亮）
-        val inner = LineFormatter.split(LineFormatter.format(matched, mode))
-        inner.forEach { part ->
-            segments.add(HighlightedSegment(part, 0, part.length - 1))
+        return ranges.mapNotNull { range ->
+            val text = line.substring(range.first, range.last + 1)
+            if (text.isBlank()) return@mapNotNull null
+            val local = localHighlight(range, highlightRange)
+            HighlightedSegment(
+                text = text,
+                highlightStart = local?.first ?: -1,
+                highlightEnd = local?.last ?: -1
+            )
         }
-
-        // 短句之后
-        plainSegments(after, mode).forEach { segments.add(it) }
-
-        return segments.filter { it.text.isNotBlank() }
     }
 
     /**
-     * 不含高亮的普通切分
+     * 把高亮区间换算成行内下标
+     *
+     * 断行可能把高亮区间切成几段，每一段都要知道自己落在本行的哪里。
      */
-    private fun plainSegments(text: String, mode: LineBreakMode): List<HighlightedSegment> {
-        if (text.isEmpty()) return emptyList()
-        val lines = LineFormatter.split(LineFormatter.format(text, mode))
-        return lines.map { HighlightedSegment(it) }
+    private fun localHighlight(
+        range: IntRange,
+        highlight: IntRange?
+    ): IntRange? {
+        if (highlight == null) return null
+        val start = maxOf(highlight.first, range.first)
+        val end = minOf(highlight.last, range.last)
+        if (start > end) return null
+        return (start - range.first)..(end - range.first)
     }
 }

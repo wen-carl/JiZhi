@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jizhi.LocaleManager
 import com.jizhi.core.data.prefs.WidgetPreferences
 import com.jizhi.core.data.repo.HistoryCleaner
 import com.jizhi.core.model.PaletteId
@@ -64,12 +65,8 @@ class SettingViewModel @Inject constructor(
             is SettingIntent.HideIntervalSheet,
             is SettingIntent.ShowKeepCountSheet,
             is SettingIntent.HideKeepCountSheet,
-            is SettingIntent.ShowThemeModeSheet,
-            is SettingIntent.HideThemeModeSheet,
             is SettingIntent.ShowThemePaletteSheet,
             is SettingIntent.HideThemePaletteSheet,
-            is SettingIntent.ShowLineBreakSheet,
-            is SettingIntent.HideLineBreakSheet,
             is SettingIntent.ShowColorSheet,
             is SettingIntent.HideColorSheet,
             is SettingIntent.ShowTextColorSheet,
@@ -112,12 +109,8 @@ class SettingViewModel @Inject constructor(
             is SettingIntent.HideIntervalSheet -> state.copy(showIntervalSheet = false)
             is SettingIntent.ShowKeepCountSheet -> state.copy(showKeepCountSheet = true)
             is SettingIntent.HideKeepCountSheet -> state.copy(showKeepCountSheet = false)
-            is SettingIntent.ShowThemeModeSheet -> state.copy(showThemeModeSheet = true)
-            is SettingIntent.HideThemeModeSheet -> state.copy(showThemeModeSheet = false)
             is SettingIntent.ShowThemePaletteSheet -> state.copy(showThemePaletteSheet = true)
             is SettingIntent.HideThemePaletteSheet -> state.copy(showThemePaletteSheet = false)
-            is SettingIntent.ShowLineBreakSheet -> state.copy(showLineBreakSheet = true)
-            is SettingIntent.HideLineBreakSheet -> state.copy(showLineBreakSheet = false)
             is SettingIntent.ShowColorSheet -> state.copy(showColorSheet = true)
             is SettingIntent.HideColorSheet -> state.copy(showColorSheet = false)
             is SettingIntent.ShowTextColorSheet -> state.copy(showTextColorSheet = true)
@@ -155,7 +148,8 @@ class SettingViewModel @Inject constructor(
                 backgroundColor = intent.backgroundColor,
                 textColor = intent.textColor,
                 fontOptions = intent.fontOptions,
-                selectedFontId = intent.selectedFontId
+                selectedFontId = intent.selectedFontId,
+                currentLanguage = intent.currentLanguage
             )
             is SettingIntent.IntervalUpdated -> state.copy(
                 selectedInterval = intent.hours,
@@ -166,31 +160,35 @@ class SettingViewModel @Inject constructor(
                 showKeepCountSheet = false
             )
             is SettingIntent.ThemeModeUpdated -> state.copy(
-                themeMode = intent.mode,
-                showThemeModeSheet = false
+                themeMode = intent.mode
             )
             is SettingIntent.ThemePaletteUpdated -> state.copy(
                 themePalette = intent.palette,
                 showThemePaletteSheet = false
             )
             is SettingIntent.LineBreakModeUpdated -> state.copy(
-                selectedLineBreakMode = intent.mode,
-                showLineBreakSheet = false
+                selectedLineBreakMode = intent.mode
             )
+            // showCustomColorDialog 也要关 —— 否则色值落盘、底层弹层收起，
+            // 但对话框仍开着，用户得再点一次「取消」
             is SettingIntent.BackgroundColorUpdated -> state.copy(
                 backgroundColor = intent.color,
-                showColorSheet = false
+                showColorSheet = false,
+                showCustomColorDialog = false
             )
+            // 文字色同理，但关的是 showCustomTextColorDialog —— 两个对话框
+            // 是各自独立的 state 字段，复制粘贴时漏改会导致对话框不消失
             is SettingIntent.TextColorUpdated -> state.copy(
                 textColor = intent.color,
-                showTextColorSheet = false
+                showTextColorSheet = false,
+                showCustomTextColorDialog = false
             )
             is SettingIntent.FontUpdated -> state.copy(
                 selectedFontId = intent.fontId,
                 showFontSheet = false
             )
             is SettingIntent.CustomFontAdded -> state.copy(showAddFontDialog = false)
-            is SettingIntent.LanguageChanged -> state.copy(showFontSheet = false)
+            is SettingIntent.LanguageChanged -> state.copy(currentLanguage = intent.language)
         }
 
     private fun loadSettings() {
@@ -205,7 +203,8 @@ class SettingViewModel @Inject constructor(
                     backgroundColor = widgetPreferences.getWidgetBackgroundColor(),
                     textColor = widgetPreferences.getWidgetTextColor(),
                     fontOptions = widgetPreferences.getAllOptions(),
-                    selectedFontId = widgetPreferences.getSelectedFontId()
+                    selectedFontId = widgetPreferences.getSelectedFontId(),
+                    currentLanguage = LocaleManager.currentLanguage.value
                 )
             )
         }
@@ -259,6 +258,9 @@ class SettingViewModel @Inject constructor(
             val lineBreakMode = com.jizhi.core.model.LineBreakMode.fromValue(mode)
             widgetPreferences.saveLineBreakMode(lineBreakMode)
             processIntent(SettingIntent.LineBreakModeUpdated(mode))
+            // 换行模式是小组件渲染的一部分 —— 不刷新小组件的话，
+            // 桌面上的诗要等到下次定时更新才会按新模式重排
+            refreshWidget()
         }
     }
 
@@ -282,6 +284,8 @@ class SettingViewModel @Inject constructor(
         viewModelScope.launch {
             widgetPreferences.saveSelectedFontId(fontId)
             processIntent(SettingIntent.FontUpdated(fontId))
+            // 字体同样进小组件快照 —— 不刷新的话桌面上的旧字体要等下次定时更新
+            refreshWidget()
         }
     }
 
@@ -295,8 +299,8 @@ class SettingViewModel @Inject constructor(
 
     private fun setLanguage(language: String) {
         viewModelScope.launch {
-            com.jizhi.LocaleManager.setLanguage(context, language)
-            processIntent(SettingIntent.LanguageChanged)
+            LocaleManager.setLanguage(context, language)
+            processIntent(SettingIntent.LanguageChanged(language))
             // 语言变了必须重建 Activity，否则只有设置页换了文案
             _sideEffect.emit(SettingSideEffect.RecreateActivity)
         }

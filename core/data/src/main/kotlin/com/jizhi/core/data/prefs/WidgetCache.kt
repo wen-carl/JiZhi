@@ -6,7 +6,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 小组件缓存与 Token 存取
+ * 「当前诗」指针与 Token 存取
  *
  * 此前这些能力散落在一个手写的 Retrofit object（`JinrishiciClient`）里，
  * 那里的 Retrofit/OkHttp 实例其实是死代码 —— 真正的网络请求一律走
@@ -15,6 +15,9 @@ import javax.inject.Singleton
  * 这里只保留 DataStore 读写。
  * Glance 小组件无法使用 Hilt 注入，因此本类既能由 Hilt 注入，
  * 也能直接 `WidgetCache(context)` 实例化。
+ *
+ * 注意这里**没有诗的正文** —— 诗与收藏状态都在 Room 里，
+ * 本类只存「当前指向哪一条」的 id 指针。
  */
 @Singleton
 class WidgetCache @Inject constructor(
@@ -29,38 +32,22 @@ class WidgetCache @Inject constructor(
 
     suspend fun clearToken() = DataStoreManager.clearToken(context)
 
-    // ==================== 小组件今日缓存 ====================
+    // ==================== 当前诗 ====================
 
-    suspend fun saveTodaySentence(
-        id: String = "",
-        content: String,
-        originContentList: List<String> = emptyList(),
-        translateList: List<String> = emptyList(),
-        title: String = "",
-        dynasty: String = "",
-        author: String = "",
-        isFavorite: Boolean = false
-    ) = DataStoreManager.saveTodaySentenceForWidget(
-        context = context,
-        id = id,
-        content = content,
-        originContentList = originContentList,
-        translateList = translateList,
-        title = title,
-        dynasty = dynasty,
-        author = author,
-        isFavorite = isFavorite
-    )
+    /**
+     * 记录「当前诗」的 id
+     *
+     * 只存 id —— 诗的正文与收藏状态一律以 Room 为准。
+     * 小组件与首页都按这个指针去库里取诗，因此两边显示的永远是同一首。
+     */
+    suspend fun saveCurrentSentenceId(id: String) =
+        DataStoreManager.saveCurrentSentenceId(context, id)
 
-    /** 读取小组件当前展示的句子详情 */
-    suspend fun getSentenceDetail(): WidgetSentenceData? =
-        DataStoreManager.getWidgetSentenceDetail(context)
-
-    /** 读取小组件渲染所需的最小数据集 */
-    suspend fun getCacheData(): WidgetCacheData =
-        DataStoreManager.getWidgetCacheData(context)
-
-    /** 更新收藏状态 */
-    suspend fun updateFavorite(isFavorite: Boolean) =
-        DataStoreManager.updateWidgetFavorite(context, isFavorite)
+    /**
+     * 读取「当前诗」的 id
+     *
+     * 空串表示还没有当前诗 —— 首次安装、用户清过历史都可能是这个状态。
+     */
+    suspend fun getCurrentSentenceId(): String =
+        DataStoreManager.getCurrentSentenceId(context)
 }

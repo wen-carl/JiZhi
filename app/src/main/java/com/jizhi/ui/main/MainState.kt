@@ -10,8 +10,7 @@ data class MainState(
     val isRefreshing: Boolean = false,
     val isShuffling: Boolean = false,
     val isFavorite: Boolean = false,
-    val lineBreakMode: LineBreakMode = LineBreakMode.DEFAULT,
-    val isWidgetMode: Boolean = false
+    val lineBreakMode: LineBreakMode = LineBreakMode.DEFAULT
 ) {
     companion object {
         fun initial() = MainState()
