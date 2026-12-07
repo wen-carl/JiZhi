@@ -3,12 +3,12 @@ package com.jizhi.core.data.prefs
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.jizhi.core.model.LineBreakMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -36,14 +36,13 @@ object DataStoreManager {
         }
     }
 
+    /**
+     * 「当前诗」的 id
+     *
+     * 只存 id —— 诗的正文与收藏状态一律以 Room 为准，
+     * 这里存的只是「当前指向哪一条」的指针。
+     */
     private val KEY_WIDGET_ID = stringPreferencesKey("widget_id")
-    private val KEY_WIDGET_SENTENCE = stringPreferencesKey("widget_sentence")
-    private val KEY_WIDGET_ORIGIN_CONTENT = stringPreferencesKey("widget_origin_content")
-    private val KEY_WIDGET_TRANSLATE = stringPreferencesKey("widget_translate")
-    private val KEY_WIDGET_TITLE = stringPreferencesKey("widget_title")
-    private val KEY_WIDGET_DYNASTY = stringPreferencesKey("widget_dynasty")
-    private val KEY_WIDGET_AUTHOR = stringPreferencesKey("widget_author")
-    private val KEY_WIDGET_IS_FAVORITE = booleanPreferencesKey("widget_is_favorite")
     private val KEY_WIDGET_UPDATE_TIME = longPreferencesKey("widget_update_time")
 
     // 小组件配置相关的 Keys
@@ -56,68 +55,46 @@ object DataStoreManager {
     private val KEY_UPDATE_INTERVAL_HOURS = stringPreferencesKey("update_interval_hours")
     private val KEY_HISTORY_KEEP_COUNT = intPreferencesKey("history_keep_count")
 
-    suspend fun saveTodaySentenceForWidget(
-        context: Context,
-        id: String = "",
-        content: String,
-        originContentList: List<String> = emptyList(),
-        translateList: List<String> = emptyList(),
-        title: String = "",
-        dynasty: String = "",
-        author: String = "",
-        isFavorite: Boolean = false
-    ) {
+    /**
+     * 记录「当前诗」的 id
+     *
+     * 只存 id —— 诗的正文与收藏状态一律以 Room 为准，
+     * 这里存的只是「当前指向哪一条」的指针。
+     */
+    suspend fun saveCurrentSentenceId(context: Context, id: String) {
         context.widgetDataStore.edit { preferences ->
             preferences[KEY_WIDGET_ID] = id
-            preferences[KEY_WIDGET_SENTENCE] = content
-            preferences[KEY_WIDGET_ORIGIN_CONTENT] = originContentList.joinToString("\n")
-            preferences[KEY_WIDGET_TRANSLATE] = translateList.joinToString("\n")
-            preferences[KEY_WIDGET_TITLE] = title
-            preferences[KEY_WIDGET_DYNASTY] = dynasty
-            preferences[KEY_WIDGET_AUTHOR] = author
-            preferences[KEY_WIDGET_IS_FAVORITE] = isFavorite
             preferences[KEY_WIDGET_UPDATE_TIME] = System.currentTimeMillis()
         }
     }
 
-    suspend fun getWidgetSentence(context: Context): String {
-        return context.widgetDataStore.data.map { preferences ->
-            preferences[KEY_WIDGET_SENTENCE] ?: ""
-        }.first()
+    /**
+     * 读取「当前诗」的 id
+     *
+     * 空串表示还没有当前诗 —— 首次安装、用户清过历史都可能是这个状态。
+     */
+    suspend fun getCurrentSentenceId(context: Context): String {
+        return context.widgetDataStore.data.first()[KEY_WIDGET_ID] ?: ""
     }
 
-    suspend fun getWidgetSentenceDetail(context: Context): WidgetSentenceData? {
+    /**
+     * 一次性读取小组件渲染所需的全部配置
+     *
+     * 这 6 个键都在同一个 DataStore 文件里，一次收集全部取出，
+     * 免得小组件每次刷新都把同一个文件读多遍。
+     */
+    suspend fun getWidgetSnapshot(context: Context): WidgetSnapshot {
         val preferences = context.widgetDataStore.data.first()
-        val content = preferences[KEY_WIDGET_SENTENCE] ?: ""
-        if (content.isEmpty()) return null
-
-        val originContent = preferences[KEY_WIDGET_ORIGIN_CONTENT] ?: ""
-        val translateContent = preferences[KEY_WIDGET_TRANSLATE] ?: ""
-        return WidgetSentenceData(
-            id = preferences[KEY_WIDGET_ID] ?: "",
-            content = content,
-            title = preferences[KEY_WIDGET_TITLE] ?: "",
-            dynasty = preferences[KEY_WIDGET_DYNASTY] ?: "",
-            author = preferences[KEY_WIDGET_AUTHOR] ?: "",
-            originContentList = if (originContent.isNotEmpty()) originContent.split("\n") else emptyList(),
-            translateList = if (translateContent.isNotEmpty()) translateContent.split("\n") else emptyList(),
-            isFavorite = preferences[KEY_WIDGET_IS_FAVORITE] ?: false
-        )
-    }
-
-    suspend fun updateWidgetFavorite(context: Context, isFavorite: Boolean) {
-        context.widgetDataStore.edit { preferences ->
-            preferences[KEY_WIDGET_IS_FAVORITE] = isFavorite
-        }
-    }
-
-    suspend fun getWidgetCacheData(context: Context): WidgetCacheData {
-        val preferences = context.widgetDataStore.data.first()
-        return WidgetCacheData(
-            content = preferences[KEY_WIDGET_SENTENCE] ?: "",
-            title = preferences[KEY_WIDGET_TITLE] ?: "",
-            dynasty = preferences[KEY_WIDGET_DYNASTY] ?: "",
-            author = preferences[KEY_WIDGET_AUTHOR] ?: ""
+        val textColor = preferences[KEY_WIDGET_TEXT_COLOR] ?: DEFAULT_WIDGET_TEXT_COLOR
+        val backgroundColor = preferences[KEY_WIDGET_BACKGROUND_COLOR]
+            ?: DEFAULT_WIDGET_BACKGROUND_COLOR
+        return WidgetSnapshot(
+            textColor = textColor.toInt(),
+            backgroundColor = backgroundColor.toInt(),
+            lineBreakMode = LineBreakMode.fromValue(preferences[KEY_LINE_BREAK_MODE] ?: 0),
+            textSize = preferences[KEY_WIDGET_TEXT_SIZE] ?: DEFAULT_WIDGET_TEXT_SIZE,
+            fontId = preferences[KEY_SELECTED_FONT_ID] ?: DEFAULT_SELECTED_FONT_ID,
+            currentSentenceId = preferences[KEY_WIDGET_ID] ?: ""
         )
     }
 
@@ -143,7 +120,7 @@ object DataStoreManager {
     // WidgetBackgroundColor Flow
     fun getWidgetBackgroundColorFlow(context: Context): Flow<Long> {
         return context.widgetDataStore.data.map { preferences ->
-            preferences[KEY_WIDGET_BACKGROUND_COLOR] ?: 0L
+            preferences[KEY_WIDGET_BACKGROUND_COLOR] ?: DEFAULT_WIDGET_BACKGROUND_COLOR
         }
     }
 
@@ -160,7 +137,7 @@ object DataStoreManager {
     // WidgetTextColor Flow
     fun getWidgetTextColorFlow(context: Context): Flow<Long> {
         return context.widgetDataStore.data.map { preferences ->
-            preferences[KEY_WIDGET_TEXT_COLOR] ?: 0xFFFFFFFFL
+            preferences[KEY_WIDGET_TEXT_COLOR] ?: DEFAULT_WIDGET_TEXT_COLOR
         }
     }
 
@@ -177,7 +154,7 @@ object DataStoreManager {
     // SelectedFontId Flow
     fun getSelectedFontIdFlow(context: Context): Flow<String> {
         return context.widgetDataStore.data.map { preferences ->
-            preferences[KEY_SELECTED_FONT_ID] ?: "serif"
+            preferences[KEY_SELECTED_FONT_ID] ?: DEFAULT_SELECTED_FONT_ID
         }
     }
 
@@ -322,3 +299,12 @@ const val DEFAULT_WIDGET_TEXT_SIZE = 16
 
 /** 默认保留的历史记录条数 */
 const val DEFAULT_HISTORY_KEEP_COUNT = 500
+
+/** 小组件默认文字色（白） */
+const val DEFAULT_WIDGET_TEXT_COLOR = 0xFFFFFFFFL
+
+/** 小组件默认背景色（透明） */
+const val DEFAULT_WIDGET_BACKGROUND_COLOR = 0L
+
+/** 默认选中的字体 id */
+const val DEFAULT_SELECTED_FONT_ID = "serif"

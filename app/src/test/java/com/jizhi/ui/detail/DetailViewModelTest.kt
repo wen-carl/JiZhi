@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.jizhi.R
-import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.repo.SentenceRepository
 import com.jizhi.core.model.LineBreakMode
 import com.jizhi.testing.FakeSentenceRepository
@@ -76,7 +75,6 @@ class DetailViewModelTest {
     private fun viewModel(repository: SentenceRepository) = DetailViewModel(
         context = context,
         repository = repository,
-        widgetCache = WidgetCache(context),
         widgetPreferences = FakeWidgetPreferences()
     ).also { viewModelStore.put("vm", it) }
 

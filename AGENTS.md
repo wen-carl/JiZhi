@@ -1,6 +1,6 @@
 # JiZhi Android 项目 - 智能体操作指南
 
-**Updated**: 2026-12-05
+**Updated**: 2026-12-07
 **Kotlin**: 2.4.21 | **Compose**: BOM 2026.12.00 | **Hilt**: 2.61 | **AGP**: 9.4.1 | **Gradle**: 9.9.3
 
 ## 项目概述
@@ -30,10 +30,11 @@ JiZhi（今日诗词）是一款基于 Kotlin + Jetpack Compose + Hilt + Room + 
 | 字体自定义配置 | ✅ 完成 | `app/ui/theme/AppFont.kt` |
 | 桌面小组件 | ✅ 完成 | `app/widget/glance/SentenceGlanceWidget.kt` |
 | 小组件定时更新 | ✅ 完成 | `app/worker/SentenceUpdateWorker.kt` |
-| 背景色/文本色配置 | ✅ 完成 | `app/ui/setting/SettingScreen.kt` |
+| 背景色/文本色配置 | ✅ 完成 | `app/ui/setting/SettingContent.kt` |
 | 翻译展示 | ✅ 完成 | `app/ui/detail/DetailScreen.kt` |
 | 喜欢/收藏功能 | ✅ 完成 | `core/data/repo/` |
 | 多语言 | ✅ 完成 | `app/LocaleManager.kt` |
+| 关于页与检查更新 | ✅ 完成 | `app/ui/about/AboutScreen.kt` + `core/data/remote/GitHubReleaseApiService.kt` |
 
 ## 入口点
 
@@ -51,7 +52,9 @@ JiZhi/
 ├── core/
 │   ├── model/              纯 Kotlin/JVM，零 Android 依赖
 │   │   ├── Sentence.kt             领域模型
+│   │   ├── PoemType.kt             诗 / 词 枚举
 │   │   ├── PoemTypeDetector.kt     诗词判定
+│   │   ├── LineBreakMode.kt        换行模式枚举
 │   │   ├── LineFormatter.kt        三档换行（唯一实现）
 │   │   ├── Highlighter.kt          短句精确定位
 │   │   ├── TextHighlighter.kt      高亮片段切分
@@ -68,27 +71,33 @@ JiZhi/
 │   │   └── resources/ci_titles.json 词牌库（1237 条 + 272 条别名映射）
 │   └── data/               Android Library
 │       ├── db/             Room：实体 / DAO / 数据库 / 转换器 / 迁移 / 领域映射
-│       ├── prefs/          DataStore：token / 缓存 / 用户设置（接口 + 实现）
-│       ├── remote/         Retrofit API 与 DTO
+│       ├── prefs/          DataStore：token / 当前诗指针 / 用户设置（接口 + 实现）
+│       ├── remote/         Retrofit API 与 DTO（今日诗词 / GitHub Releases / 版本号比较）
 │       ├── repo/           仓库接口与实现、历史裁剪
 │       ├── theme/          TonalSchemeBuilder（HCT 派生）
 │       └── di/             Hilt 模块 + @IoDispatcher
-└── app/                    Android Application
-    ├── ui/
-    │   ├── navigation/     NavGraph / NavRoutes
-    │   ├── main/           主屏（State/Intent/SideEffect/ViewModel/Screen）
-    │   ├── detail/         详情页
-    │   ├── history/        历史页
-    │   ├── setting/        设置页
-    │   ├── customtheme/    自定义主题与取色器
-    │   └── theme/          主题、配色映射、字体、本地化标签
-    ├── widget/glance/      Glance 桌面小组件
-    ├── worker/             WorkManager 定时更新
-    ├── src/sharedTest/     单测与仪器测试共用的假实现
-    ├── src/test/           单元测试 + 截图测试
-    ├── src/androidTest/    Compose UI 测试
-    ├── Constants.kt        应用层常量
-    └── LocaleManager.kt    语言管理
+├── app/                    Android Application
+│   ├── ui/
+│   │   ├── navigation/     NavGraph / NavRoutes
+│   │   ├── main/           主屏（State/Intent/SideEffect/ViewModel/Screen）
+│   │   ├── detail/         详情页
+│   │   ├── history/        历史页
+│   │   ├── setting/        设置页
+│   │   ├── customtheme/    自定义主题与取色器
+│   │   ├── about/          关于页与检查更新（含下载链接白名单）
+│   │   ├── components/     通用构件（AppCard / SectionHeader / GroupDivider / SettingRow / SelectionSheet）
+│   │   ├── text/           诗词排版（PoemText —— 按真实测量宽度断行）
+│   │   └── theme/          主题、配色映射、字体、本地化标签、间距与形状令牌
+│   ├── widget/glance/      Glance 桌面小组件
+│   ├── worker/             WorkManager 定时更新
+│   ├── src/sharedTest/     单测与仪器测试共用的假实现
+│   ├── src/test/           单元测试 + 截图测试
+│   ├── src/androidTest/    Compose UI 测试
+│   ├── Constants.kt        应用层常量
+│   └── LocaleManager.kt    语言管理
+├── baselineprofile/        Baseline Profile 采集（macrobenchmark，需真机）
+├── site/                   介绍站（纯静态，无构建步骤）
+└── tools/                  词牌库清洗 / 站点验收 / 截图采集脚本
 ```
 
 **依赖方向单向**：`app → core:data → core:model`。
@@ -139,7 +148,7 @@ DTO 统一用 kotlinx.serialization（`@Serializable`），字段名与 JSON key
 
 ## MVI 与纯归约状态机
 
-五个页面（主屏 / 详情 / 历史 / 设置 / 自定义主题）各有一组 MVI 三件套。
+六个页面（主屏 / 详情 / 历史 / 设置 / 自定义主题 / 关于）各有一组 MVI 三件套。
 
 - **意图分两类**：用户意图（界面派发）与内部意图（副作用结果回灌）
 - **全部状态迁移落在一个纯函数** `reduce(state, intent)` 里 —— 不读 IO、不发副作用、不依赖协程
@@ -287,6 +296,15 @@ ThemeSeeds(primary, secondary, tertiary, background)
 ./gradlew clean assembleDebug      # 清理并构建
 ```
 
+介绍站（`site/`，纯静态，无构建步骤）：
+
+```bash
+python3 -m http.server 8080 --directory site   # 本地预览
+python3 tools/check_site.py                    # 静态验收（路径、预算、PNG 尺寸、令牌）
+node tools/check_runtime.mjs                   # 无头 Chrome 运行时验收（交互、降级、320px）
+bash tools/capture_screenshots.sh              # 从模拟器重采八张真机截图
+```
+
 ### 签名配置
 
 签名信息从根目录 `keystore.properties` 读取（**不入库**，模板见
@@ -300,6 +318,7 @@ Debug 构建始终使用 AGP 默认 debug 签名。
 | `ci.yml` | push/PR to main/master/develop | 构建 + 单测 + lint + **detekt** + **视觉回归** + Release 构建 + UI 测试（无头模拟器） |
 | `release.yml` | push to main/master 或手动触发 | 自动版本递增 + tag + release |
 | `opencode.yml` | @opencode 提及 | AI 代码审查 |
+| `pages.yml` | push 到 main/master（`site/**` 变更）或手动触发 | 纯静态介绍页部署到 GitHub Pages |
 
 **非标准模式:**
 - **Tencent 镜像**: `settings.gradle.kts` 使用腾讯 CDN 镜像
@@ -312,13 +331,13 @@ Debug 构建始终使用 AGP 默认 debug 签名。
 
 | 层次 | 数量 | 说明 |
 |------|------|------|
-| `core:model` 单元测试 | 75 | 纯 JVM：判定、词牌库完整性、换行、高亮、颜色解析、色盘、对比度、周期换算 |
-| `core:data` 单元测试 | 22 | Room 转换器、v1→v2 迁移、API JSON 契约、HCT 配色派生 |
-| `app` 单元测试 | 50 | 五个 ViewModel 的状态迁移、路由转义、主题配置、截图测试 |
-| Compose UI 测试 | 15 | `app/src/androidTest`，需模拟器 |
+| `core:model` 单元测试 | 85 | 纯 JVM：判定、词牌库完整性、换行、高亮、颜色解析、色盘、对比度、周期换算 |
+| `core:data` 单元测试 | 38 | Room 转换器、v1→v2 迁移、API JSON 契约、HCT 配色派生 |
+| `app` 单元测试 | 125 | 六个 ViewModel 的状态迁移、路由转义、主题配置、截图测试 |
+| Compose UI 测试 | 22 | `app/src/androidTest`，需模拟器 |
 
-视觉回归：取色器的色盘 / HSV 取色器 / RGB 编辑器 × 亮暗两套主题 = 6 张基线图，
-存于 `app/src/test/screenshots/`。基线图是「期望值」而非构建中间产物，**必须入库**。
+视觉回归：取色器的色盘 / HSV 取色器 / RGB 编辑器 × 亮暗两套主题，
+外加设置页、关于页等页面，合计 40 张基线图，存于 `app/src/test/screenshots/`。基线图是「期望值」而非构建中间产物，**必须入库**。
 
 ```bash
 ./gradlew :core:model:test :core:data:testDebugUnitTest :app:testDebugUnitTest  # 单元测试

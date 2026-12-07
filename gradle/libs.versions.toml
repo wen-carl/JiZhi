@@ -1,10 +1,16 @@
 [versions]
 # Android Gradle Plugin
-# 保持 8.x 线：AGP 9 强制启用新的 build DSL（ApplicationExtension /
-# compilerOptions / onVariants），与现有构建脚本不兼容；
-# 且 core-ktx 1.19+ 等新库要求 AGP 9.1+。
-# AGP 9 迁移留作独立专项，见方案文档 §9
 agp = "9.4.1"
+
+# Android SDK —— 编译目标
+compileSdk = "37"
+# API 37 的小版本：Compose 1.13.1 起要求 compileSdk 37.1+
+compileSdkMinor = "2"
+minSdk = "24"
+targetSdk = "37"
+
+# JVM 字节码目标
+jvmTarget = "17"
 
 # Kotlin
 kotlin = "2.4.21"
@@ -44,8 +50,8 @@ startup = "1.1.1"
 datastore = "1.3.0"
 
 # Networking
-retrofit = "2.12.0"
-okhttp = "4.12.1"
+retrofit = "3.0.0"
+okhttp = "5.5.1"
 
 # Coroutines
 coroutines = "1.11.0"
@@ -61,6 +67,9 @@ roborazzi = "1.81.0"
 
 # 静态检查
 detekt = "1.23.8"
+
+# 基准测试与 Baseline Profile
+benchmark = "1.5.0"
 
 # Testing
 junit = "4.13.2"
@@ -119,6 +128,13 @@ retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = 
 retrofit-converter-kotlinx-serialization = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-logging-interceptor = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
+# MockWebServer 5 —— 网络层的本地假服务器（不再依赖 JUnit 4）
+mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3", version.ref = "okhttp" }
+
+# Macrobenchmark —— 生成 Baseline Profile 用
+benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmark" }
+# UiAutomator —— 基准测试里驱动界面
+androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version = "2.4.0" }
 
 # Coroutines
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
@@ -160,14 +176,10 @@ turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine
 # Coroutines 测试
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 
-[plugins]
-android-application = { id = "com.android.application", version.ref = "agp" }
-android-library = { id = "com.android.library", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
-kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
-kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
-detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
-roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
-hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+# 这里刻意不保留 [plugins] 段，也不为 Gradle 插件单列 [libraries] 条目。
+#
+# 插件一律由 buildSrc 解析（见 buildSrc/build.gradle.kts），模块用不带版本的 id(...) 引用。
+# 若在此处再写一份 [plugins]，模块里很容易顺手写成 alias(libs.plugins.ksp)，
+# 那会把插件重新拉回根 buildscript classpath，与 buildSrc 里的那份形成两个 classloader，
+# 正是 Hilt 找不到 KSP 任务类的成因。
+

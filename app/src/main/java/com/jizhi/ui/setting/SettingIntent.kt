@@ -58,12 +58,8 @@ sealed interface SettingIntent {
     data object HideIntervalSheet : SettingIntent
     data object ShowKeepCountSheet : SettingIntent
     data object HideKeepCountSheet : SettingIntent
-    data object ShowThemeModeSheet : SettingIntent
-    data object HideThemeModeSheet : SettingIntent
     data object ShowThemePaletteSheet : SettingIntent
     data object HideThemePaletteSheet : SettingIntent
-    data object ShowLineBreakSheet : SettingIntent
-    data object HideLineBreakSheet : SettingIntent
     data object ShowColorSheet : SettingIntent
     data object HideColorSheet : SettingIntent
     data object ShowTextColorSheet : SettingIntent
@@ -89,7 +85,8 @@ sealed interface SettingIntent {
         val backgroundColor: Int,
         val textColor: Int,
         val fontOptions: List<FontOption>,
-        val selectedFontId: String
+        val selectedFontId: String,
+        val currentLanguage: String
     ) : SettingIntent
 
     /** 更新间隔已落盘 */
@@ -120,5 +117,5 @@ sealed interface SettingIntent {
     data object CustomFontAdded : SettingIntent
 
     /** 语言已切换 */
-    data object LanguageChanged : SettingIntent
+    data class LanguageChanged(val language: String) : SettingIntent
 }

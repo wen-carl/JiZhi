@@ -10,7 +10,9 @@ import com.jizhi.testing.FakeWidgetPreferences
 import com.jizhi.testing.fakeSentence
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -66,6 +68,13 @@ class MainViewModelTest {
 
     @After
     fun tearDown() {
+        // 先清 ViewModelStore：触发 onCleared() → 取消 viewModelScope，
+        // 那条「永不结束」的换行模式订阅随之终止。
+        // 不清的话它会跨用例泄漏，恢复时读 Dispatchers.Main，
+        // 与下一个用例的 setMain 撞车 —— kotlinx-coroutines-test 会直接抛
+        // "Dispatchers.Main is used concurrently with setting it"。
+        // 顺序也不能反：必须先取消协程，再换回主调度器。
+        viewModelStore.clear()
         Dispatchers.resetMain()
     }
 
@@ -77,10 +86,11 @@ class MainViewModelTest {
     ).also { viewModelStore.put("vm", it) }
 
     @Test
-    fun `初始状态是加载中且既没有诗句也没有错误`() = runTest(testDispatcher) {
+    fun `首帧是加载中且既没有诗句也没有错误`() = runTest(testDispatcher) {
         val vm = viewModel(FakeSentenceRepository())
-        advanceUntilIdle()
 
+        // 首屏加载由 ViewModel 在初始化时发起，协程还没推进，
+        // 此刻页面仍是加载态
         assertNull(vm.state.value.sentence)
         assertNull(vm.state.value.error)
         // MainState 的初始态就是「加载中」—— 首帧先显示加载指示
@@ -92,7 +102,6 @@ class MainViewModelTest {
         val repository = FakeSentenceRepository(listOf(fakeSentence()))
         val vm = viewModel(repository)
 
-        vm.processIntent(MainIntent.LoadTodaySentence())
         advanceUntilIdle()
 
         val state = vm.state.value
@@ -104,11 +113,25 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `有当前诗时直接用它且不发起网络请求`() = runTest(testDispatcher) {
+        val repository = FakeSentenceRepository(listOf(fakeSentence()))
+        val vm = viewModel(repository)
+
+        advanceUntilIdle()
+
+        assertEquals(
+            "首页与小组件显示同一首，不该另发一次网络请求",
+            0,
+            repository.networkCallCount
+        )
+        assertEquals("test-1", vm.state.value.sentence?.id)
+    }
+
+    @Test
     fun `加载失败时状态带错误文案且没有诗句`() = runTest(testDispatcher) {
         // 空列表 → 假仓库返回 Result.failure
         val vm = viewModel(FakeSentenceRepository())
 
-        vm.processIntent(MainIntent.LoadTodaySentence())
         advanceUntilIdle()
 
         val state = vm.state.value
@@ -127,7 +150,6 @@ class MainViewModelTest {
         )
         val vm = viewModel(repository)
 
-        vm.processIntent(MainIntent.LoadTodaySentence())
         advanceUntilIdle()
         val callsAfterLoad = repository.networkCallCount
 
@@ -148,7 +170,6 @@ class MainViewModelTest {
         val repository = FakeSentenceRepository(listOf(fakeSentence()))
         val vm = viewModel(repository)
 
-        vm.processIntent(MainIntent.LoadTodaySentence())
         advanceUntilIdle()
         assertFalse("初始应为未收藏", vm.state.value.isFavorite)
 
@@ -160,6 +181,29 @@ class MainViewModelTest {
             "仓库里的收藏标记也应翻转",
             repository.sentences.value.first().isFavorite
         )
+    }
+
+    @Test
+    fun `刷新失败时保留旧诗并提示错误而不是换成错误页`() = runTest(testDispatcher) {
+        val repository = FakeSentenceRepository(listOf(fakeSentence()))
+        val vm = viewModel(repository)
+        advanceUntilIdle()
+        assertNotNull(vm.state.value.sentence)
+
+        val toasts = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.sideEffect.collect { effect ->
+                if (effect is MainSideEffect.ShowToast) toasts += effect.message
+            }
+        }
+
+        repository.failRequests = true
+        vm.processIntent(MainIntent.Refresh)
+        advanceUntilIdle()
+
+        assertNotNull("刷新失败不该把屏幕上的诗清掉", vm.state.value.sentence)
+        assertNull("刷新失败不该进入错误页状态", vm.state.value.error)
+        assertEquals("失败应当提示一句", 1, toasts.size)
     }
 
     // ==================== 纯归约函数 ====================
@@ -202,5 +246,44 @@ class MainViewModelTest {
 
         val after = vm.reduce(before, MainIntent.FavoriteUpdated(true))
         assertTrue("收藏写入后应变为已收藏", after.isFavorite)
+    }
+
+    @Test
+    fun `收藏翻转后两个状态来源保持一致`() {
+        val vm = viewModel(FakeSentenceRepository())
+
+        val before = MainState.initial().copy(sentence = fakeSentence(id = "s1"))
+        val after = vm.reduce(before, MainIntent.FavoriteUpdated(true))
+
+        // 界面读 isFavorite，取反读 sentence.isFavorite —— 两者必须同步，
+        // 否则下一次取反按旧值算，那一次点击就被吞掉
+        assertTrue("界面显示的收藏标记应翻转", after.isFavorite)
+        assertEquals(
+            "句子上的收藏标记应与界面显示的一致",
+            after.isFavorite,
+            after.sentence?.isFavorite
+        )
+    }
+
+    @Test
+    fun `连续两次收藏切换能回到初始状态`() = runTest(testDispatcher) {
+        val repository = FakeSentenceRepository(listOf(fakeSentence()))
+        val vm = viewModel(repository)
+
+        advanceUntilIdle()
+
+        vm.processIntent(MainIntent.ToggleFavorite)
+        advanceUntilIdle()
+        assertTrue("第一次点击应变为已收藏", vm.state.value.isFavorite)
+
+        // 关键回归：取反读的是 state.isFavorite，
+        // 若它与 sentence.isFavorite 不同步，这一次点击会被吞掉
+        vm.processIntent(MainIntent.ToggleFavorite)
+        advanceUntilIdle()
+        assertFalse("第二次点击应回到未收藏", vm.state.value.isFavorite)
+        assertFalse(
+            "仓库里的收藏标记也应跟着回退",
+            repository.sentences.value.first().isFavorite
+        )
     }
 }

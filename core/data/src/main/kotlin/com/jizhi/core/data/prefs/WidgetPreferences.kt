@@ -1,6 +1,5 @@
 package com.jizhi.core.data.prefs
 
-import android.graphics.Typeface
 import com.jizhi.core.model.FontOption
 import com.jizhi.core.model.LineBreakMode
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +25,17 @@ import kotlinx.coroutines.flow.Flow
  * 测试可以换成内存版假实现 —— 单元测试彻底不碰真实 IO。
  */
 interface WidgetPreferences {
+
+    // ==================== 快照 ====================
+
+    /**
+     * 一次性读取小组件渲染所需的全部配置
+     *
+     * 小组件每次刷新要读 5 项设置加 1 个缓存字段（当前诗 id），
+     * 全在同一份存储里。分开读就是同一个文件读 6 遍；合成一份快照只读一遍，
+     * 而且这 6 个值来自同一时刻 —— 不会渲染出「新字体 + 旧颜色」的混搭。
+     */
+    suspend fun getWidgetSnapshot(): WidgetSnapshot
 
     // ==================== 换行模式 ====================
 
@@ -98,13 +108,4 @@ interface WidgetPreferences {
 
     /** 默认保留条数 */
     val defaultHistoryKeepCount: Int
-
-    // ==================== Typeface ====================
-
-    /**
-     * 构造 Typeface
-     *
-     * 自定义字体走文件路径；系统字体走字族名。
-     */
-    fun getTypeface(fontOption: FontOption?): Typeface
 }

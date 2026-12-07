@@ -29,15 +29,4 @@ interface JinrishiciApiService {
     suspend fun getSentence(
         @Header("X-User-Token") token: String
     ): SentenceResponse
-
-    /**
-     * 获取API信息（用于测试）
-     *
-     * @param token 用户令牌（可选）
-     * @return API信息响应
-     */
-    @GET("info")
-    suspend fun getInfo(
-        @Header("X-User-Token") token: String? = null
-    ): retrofit2.Response<String>
 }

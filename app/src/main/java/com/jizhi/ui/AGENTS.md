@@ -10,6 +10,8 @@ UI 层负责视图渲染与用户交互，采用 **MVI + Compose** 模式。单 
 
 ```
 ui/
+├── components/    # AppCard, SectionHeader, GroupDivider, SettingRow
+│                  # + SelectionSheet
 ├── navigation/    # NavGraph.kt, NavRoutes.kt
 ├── main/          # MainActivity, MainScreen, MainViewModel
 │                  # + MainState / MainIntent / MainSideEffect / DefaultSentences
@@ -17,14 +19,20 @@ ui/
 │                  # + HistoryState / HistoryIntent / HistorySideEffect
 ├── detail/        # DetailScreen, DetailViewModel
 │                  # + DetailState / DetailIntent / DetailSideEffect
-├── setting/       # SettingScreen, SettingViewModel
-│                  # + SettingState / SettingIntent / SettingSideEffect
+├── setting/       # SettingScreen, SettingContent, SettingViewModel
+│                  # + SettingSheets, SettingState / SettingIntent / SettingSideEffect
+├── about/         # AboutScreen, AboutContent, AboutViewModel
+│                  # + AboutState / AboutIntent / AboutSideEffect
+│                  # + ExternalUrl.kt（下载链接白名单）, VersionInfo.kt
 ├── customtheme/   # CustomThemeScreen, ColorPickerScreen
 │                  # + CustomThemeState / CustomThemeIntent / CustomThemeViewModel
-│                  # + ThemeSlot / ColorPickerComponents / TraditionalColorLabels / HexInput
+│                  # + ThemeSlot / ColorPickerComponents / TraditionalColorLabels
+│                  # + MaterialColorLabels / HexInput
 ├── theme/         # Theme.kt, ThemeConfig.kt, ThemeManager.kt, ThemeLabels.kt
 │                  # + ColorSchemeMapper.kt, AppFont.kt, Type.kt
-├── SentenceText.kt     # 标题/朝代/作者的本地化兜底（Compose 与非 Compose 两套）
+│                  # + Spacing.kt, AppShapes.kt
+├── text/PoemText.kt   # 诗词排版：按真实测量宽度断行
+├── SentenceText.kt    # 标题/朝代/作者的本地化兜底（Compose 与非 Compose 两套）
 └── ContextExtensions.kt   # Context.findActivity()
 ```
 
@@ -36,8 +44,10 @@ ui/
 | 主界面入口与小组件联动 | `main/MainActivity.kt` |
 | 修改历史记录列表 | `history/HistoryScreen.kt`, `history/HistoryViewModel.kt` |
 | 修改诗词详情页 | `detail/DetailScreen.kt`, `detail/DetailViewModel.kt` |
-| 修改设置页面 | `setting/SettingScreen.kt`, `setting/SettingViewModel.kt` |
+| 修改设置页面 | `setting/SettingScreen.kt`, `setting/SettingContent.kt`, `setting/SettingSheets.kt` |
+| 修改关于页面 | `about/AboutScreen.kt`, `about/AboutContent.kt`, `about/AboutViewModel.kt` |
 | 修改自定义主题页 | `customtheme/CustomThemeScreen.kt`, `customtheme/CustomThemeViewModel.kt` |
+| 调整通用组件 | `components/AppCard.kt`, `components/SettingRow.kt` |
 | 修改取色器（色盘/HSV/RGB） | `customtheme/ColorPickerComponents.kt` |
 | 调整主题与配色 | `theme/Theme.kt`, `theme/ThemeConfig.kt`, `theme/ThemeManager.kt` |
 | 调整配色角色映射 | `theme/ColorSchemeMapper.kt` |
@@ -80,8 +90,9 @@ fun processIntent(intent: MainIntent) {
 - 路由参数一律经 `Uri.encode` / `Uri.decode` 处理，路由字符串只由 `NavRoutes` 产生
 - `CustomThemeViewModel` 在 `JiZhiNavGraph` 顶层取 `hiltViewModel()`，
   作用域覆盖整个导航图 —— 否则选色页与槽位页会拿到不同实例，选中的颜色会丢
-- 小组件进入用 `widgetLaunchToken`（**只增不减的计数**）——
-  若用布尔量，复位会让 `LaunchedEffect` 重启导致重复加载
+- 首页诗词在 `MainViewModel` 初始化时加载，**进程内只跑一次**；
+  加载**不得**挂在 Screen 的 `LaunchedEffect` 上 —— 组合会随导航销毁重建，
+  从详情页或设置页返回时 effect 重跑，诗词会被换掉、页面还会闪一下 loading
 
 ### 主题系统
 - `ThemeConfig` = 亮暗模式 + 配色标识 + 四个自定义种子色
@@ -90,6 +101,28 @@ fun processIntent(intent: MainIntent) {
 - `ThemeManager` 分 `persistedConfig`（已落盘）与 `_config`（当前生效，Compose 只订阅它）
 - 应用级字体经 `LocalAppFontFamily` 下发，**禁止**在 Text 上硬编码字体
 - 枚举显示名集中在 `ThemeLabels.kt`，用 `stringResource` 解析，**禁止**硬编码中文
+
+### 通用组件（`ui/components/`）
+设置页、关于页、自定义主题页共用同一套视觉构件。新增设置项时优先复用，
+不要各页各写一套 —— 同一类东西在不同页长得不一样，是最刺眼的失分。
+
+- `AppCard` —— 分组卡片容器：20dp 圆角（`AppShapes.card`）、`surfaceContainerHigh` 底、
+  1dp `outlineVariant` 描边、无阴影。只有设置页/关于页/自定义主题页用它，
+  首页、详情页、历史页各有自己的卡片。
+- `SectionHeader` —— 组标题，渲染在卡片**外面**（标题与卡片是两个独立 item，各自可回收）
+- `GroupDivider` —— 组内行间分隔线，左右各缩进 16dp（相对卡片内缘通栏，
+  从图标之前开始；它不与文字左缘对齐）
+- `SettingRow` —— 设置行：24dp 单色 leading 图标 + 标题 + 说明 + 右侧当前值/尾部控件
+  - 标题与说明同处一个 Column，左边缘天然对齐；图标与标题首行对齐
+  - 当前值与尾部控件和「标题+说明」**同一级别**：始终相对这一整组文字垂直居中，
+    不绑在标题那一行的基线上 —— 标题折行或有没有说明都不跑偏
+  - 没有说明、也没有内联控件时，标题在行内垂直居中
+  - 当前值与尾部控件**只用一个**：`value` 放纯文本当前值，`trailing` 放控件
+  - `control` 非空时控件渲染在标题下方，用于内联的分段按钮与单选列表
+  - `enabled = false` 时整行变淡 —— 禁用必须有视觉表现
+- `SelectionSheet` —— 单选型 BottomSheet 内容：真 `RadioButton` + `selectableGroup()` 语义
+  - 内容**必须自带滚动**：`ModalBottomSheet` 的内容容器不滚动，选项一多底部就点不到
+  - 要色块、样张这类自定义行的弹层另写内容组合，别硬套这个
 
 ## ANTI-PATTERNS
 

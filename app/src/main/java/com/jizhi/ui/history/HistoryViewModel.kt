@@ -206,16 +206,9 @@ class HistoryViewModel @Inject constructor(
     private fun updateWidget(sentence: Sentence) {
         viewModelScope.launch {
             try {
-                widgetCache.saveTodaySentence(
-                    id = sentence.id,
-                    content = sentence.content,
-                    originContentList = sentence.originContentList,
-                    translateList = sentence.translateList,
-                    title = sentence.title,
-                    dynasty = sentence.dynasty,
-                    author = sentence.author,
-                    isFavorite = sentence.isFavorite
-                )
+                // 只记 id —— 诗与收藏都在 Room 里，
+                // 小组件与首页按这个指针去库里取
+                widgetCache.saveCurrentSentenceId(sentence.id)
                 val manager = GlanceAppWidgetManager(context)
                 val glanceIds = manager.getGlanceIds(SentenceGlanceWidget::class.java)
                 glanceIds.forEach { glanceId ->

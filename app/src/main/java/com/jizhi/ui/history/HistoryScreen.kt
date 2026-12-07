@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -50,13 +51,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,10 +66,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.R
 import com.jizhi.core.model.LineBreakMode
-import com.jizhi.core.model.LineFormatter
 import com.jizhi.core.model.Sentence
 import com.jizhi.ui.dynastyAuthorLabel
 import com.jizhi.ui.sentenceTitleLabel
+import com.jizhi.ui.text.rememberPoemLines
 import com.jizhi.ui.theme.LocalAppFontFamily
 import kotlinx.coroutines.flow.collectLatest
 import java.util.Date
@@ -392,45 +393,50 @@ fun SentenceCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            val formattedContent = remember(sentence.content, lineBreakMode) {
-                LineFormatter.format(sentence.content, lineBreakMode)
-            }
-            val lines = remember(formattedContent) { LineFormatter.split(formattedContent) }
+            // 测量用的样式必须与实际渲染的样式一致，否则量出来的宽度对不上
+            val poemStyle = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 18.sp,
+                fontFamily = LocalAppFontFamily.current,
+                lineHeight = 32.sp
+            )
 
-            if (lines.size > 1) {
-                Column {
-                    lines.take(3).forEach { line ->
-                        Text(
-                            text = line,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontSize = 18.sp,
-                            fontFamily = LocalAppFontFamily.current,
-                            lineHeight = 32.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (lines.size > 3) {
-                        Text(
-                            text = "...",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontSize = 18.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else {
-                Text(
-                    text = formattedContent,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontSize = 18.sp,
-                    fontFamily = LocalAppFontFamily.current,
-                    lineHeight = 32.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val maxWidthPx = with(LocalDensity.current) { maxWidth.toPx() }
+                val lines = rememberPoemLines(
+                    content = sentence.content,
+                    mode = lineBreakMode,
+                    style = poemStyle,
+                    maxWidthPx = maxWidthPx
                 )
+
+                if (lines.size > 1) {
+                    Column {
+                        lines.take(3).forEach { line ->
+                            Text(
+                                text = line,
+                                style = poemStyle,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (lines.size > 3) {
+                            Text(
+                                text = "...",
+                                style = poemStyle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = lines.firstOrNull().orEmpty(),
+                        style = poemStyle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -441,9 +447,17 @@ fun SentenceCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // 收藏是主操作 —— 用填充态图标按钮，状态一目了然
+                //
+                // 注意：不要给按钮加 Modifier.size(36.dp) 之类的固定尺寸。
+                // 触摸目标本身没问题 —— Compose 会在触摸输入层按
+                // ViewConfiguration 的 48dp 把命中区扩出去（实测：视觉 36dp 的按钮，
+                // 在视觉边缘外 4dp 处点击仍然命中）。
+                // 但固定尺寸会把 Material 自带的 minimumInteractiveComponentSize 压掉，
+                // 布局上就不预留 48dp 了 —— 相邻按钮各自扩展出来的命中区会重叠，
+                // 容易误触到隔壁那个。去掉固定尺寸，让 Material 把这段空间留出来。
+                // 想要更小的视觉尺寸，把 size 放在 Icon 上。
                 FilledTonalIconButton(
-                    onClick = onFavoriteClick,
-                    modifier = Modifier.size(36.dp)
+                    onClick = onFavoriteClick
                 ) {
                     Icon(
                         imageVector = if (sentence.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -463,8 +477,7 @@ fun SentenceCard(
 
                 // 更新到小组件是次要操作 —— 描边按钮
                 OutlinedIconButton(
-                    onClick = onWidgetClick,
-                    modifier = Modifier.size(36.dp)
+                    onClick = onWidgetClick
                 ) {
                     Icon(
                         imageVector = Icons.Default.Widgets,
@@ -477,8 +490,7 @@ fun SentenceCard(
                 Spacer(modifier = Modifier.weight(1f))
 
                 IconButton(
-                    onClick = onDeleteClick,
-                    modifier = Modifier.size(36.dp)
+                    onClick = onDeleteClick
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,

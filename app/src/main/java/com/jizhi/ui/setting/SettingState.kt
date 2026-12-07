@@ -1,5 +1,6 @@
 package com.jizhi.ui.setting
 
+import com.jizhi.LanguageConstants
 import com.jizhi.core.model.FontOption
 import com.jizhi.core.model.PaletteId
 import com.jizhi.core.model.ThemeMode
@@ -14,11 +15,15 @@ data class SettingState(
     val themePalette: PaletteId = PaletteId.WALLPAPER,
     val selectedFontId: String = "serif",
     val fontOptions: List<FontOption> = emptyList(),
+    /**
+     * 当前语言，取值同 [LanguageConstants.Language]
+     *
+     * 默认值用常量而非字面量 —— 两处各写一个 "system" 迟早会漂移。
+     */
+    val currentLanguage: String = LanguageConstants.DEFAULT_LANGUAGE,
     val showIntervalSheet: Boolean = false,
     val showKeepCountSheet: Boolean = false,
-    val showThemeModeSheet: Boolean = false,
     val showThemePaletteSheet: Boolean = false,
-    val showLineBreakSheet: Boolean = false,
     val showColorSheet: Boolean = false,
     val showTextColorSheet: Boolean = false,
     val showCustomColorDialog: Boolean = false,

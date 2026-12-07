@@ -1,7 +1,7 @@
 package com.jizhi.testing
 
-import android.graphics.Typeface
 import com.jizhi.core.data.prefs.WidgetPreferences
+import com.jizhi.core.data.prefs.WidgetSnapshot
 import com.jizhi.core.model.FontOption
 import com.jizhi.core.model.FontOptions
 import com.jizhi.core.model.HistoryKeepCountOptions
@@ -30,6 +30,17 @@ class FakeWidgetPreferences : WidgetPreferences {
     private val customFontPaths = MutableStateFlow<List<String>>(emptyList())
     private val updateIntervalHours = MutableStateFlow(1f)
     private val historyKeepCount = MutableStateFlow(HistoryKeepCountOptions.DEFAULT)
+
+    // ==================== 快照 ====================
+
+    override suspend fun getWidgetSnapshot(): WidgetSnapshot = WidgetSnapshot(
+        textColor = textColor.value,
+        backgroundColor = backgroundColor.value,
+        lineBreakMode = lineBreakMode.value,
+        textSize = textSize.value,
+        fontId = selectedFontId.value,
+        currentSentenceId = ""
+    )
 
     // ==================== 换行模式 ====================
 
@@ -135,8 +146,4 @@ class FakeWidgetPreferences : WidgetPreferences {
     }
 
     override val defaultHistoryKeepCount: Int get() = HistoryKeepCountOptions.DEFAULT
-
-    // ==================== Typeface ====================
-
-    override fun getTypeface(fontOption: FontOption?): Typeface = Typeface.DEFAULT
 }

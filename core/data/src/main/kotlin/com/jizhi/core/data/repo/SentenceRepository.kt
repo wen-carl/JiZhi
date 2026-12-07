@@ -20,6 +20,14 @@ interface SentenceRepository {
     suspend fun getTodaySentence(): Result<Sentence>
 
     /**
+     * 获取「当前诗」—— 小组件当前展示的那首
+     *
+     * 首页与小组件显示同一首，靠这个方法对齐。
+     * 没有当前诗（首次安装、用户清过历史）时返回 null。
+     */
+    suspend fun getCurrentSentence(): Sentence?
+
+    /**
      * 获取所有历史句子
      */
     fun getAllSentences(): Flow<List<Sentence>>
@@ -46,18 +54,19 @@ interface SentenceRepository {
 
     /**
      * 清空所有历史记录
+     *
+     * 「当前诗」会留下 —— 小组件与首页正指着它，
+     * 删掉的话小组件会退回内置默认句。
      */
     suspend fun clearAllHistory()
 
     /**
-     * 从历史记录中获取随机句子
+     * 从历史记录中随机取一条
+     *
+     * @param excludingId 要排除的 id ——「换一句」用它避免换回当前这首；
+     *   为 null 时不排除任何一条
      */
-    suspend fun getRandomSentenceFromHistory(): Sentence?
-
-    /**
-     * 从历史记录中获取一条不同于 [excludeId] 的随机句子
-     */
-    suspend fun getRandomSentenceFromHistoryExcluding(excludeId: String): Sentence?
+    suspend fun getRandomSentenceFromHistory(excludingId: String? = null): Sentence?
 
     /**
      * 更新喜欢状态

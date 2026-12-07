@@ -71,15 +71,25 @@ fun JiZhiTheme(
             // 状态栏本应透明以显示页面背景色。强行填成主题色会形成一条
             // 纯色带，与下方内容硬边分割，显得突兀。
             // 这里只切换状态栏图标的明暗。
+            //
+            // isAppearanceLightStatusBars 的语义是「状态栏底色是浅色」，
+            // 为 true 时系统才画深色图标 —— 所以取值应该是「不是暗色主题」，
+            // 而不是「是不是暗色主题」。写反了会让两种主题下图标都与背景同色，
+            // 整个状态栏看不见。
+            //
+            // 导航栏图标同理：enableEdgeToEdge() 的默认样式按**系统**深浅决定，
+            // 而应用可以手动锁亮/锁暗，两者会打架，所以这里一并按应用主题覆盖。
             val window = view.context.findActivity()?.window ?: return@SideEffect
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkTheme
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 
     CompositionLocalProvider(LocalAppFontFamily provides fontFamily) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
+            typography = appTypography(),
             content = content
         )
     }

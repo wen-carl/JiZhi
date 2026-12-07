@@ -1,31 +1,10 @@
 plugins {
-    alias(libs.plugins.detekt)
+    // 约定插件：统一 JVM 工具链、静态检查配置
+    id("jizhi.kotlin.jvm")
+    id("jizhi.detekt")
 
-    alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.serialization)
-}
-
-kotlin {
-    jvmToolchain(17)
-}
-
-
-detekt {
-    // 以 detekt 自带的默认规则集为底，再叠加 config/detekt/detekt.yml 的调整
-    buildUponDefaultConfig = true
-    allRules = false
-    autoCorrect = false
-    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
-    // 存量欠账收编进 baseline：CI 只阻断新增问题，
-    // 而存量问题被逐条记下来、随重构逐步消除
-    baseline = file("config/detekt/baseline.xml")
-    reports {
-        html.required.set(true)
-        xml.required.set(true)
-        txt.required.set(false)
-        sarif.required.set(false)
-        md.required.set(false)
-    }
+    // 插件实现构件都在 buildSrc 的 classpath 上，这里用不带版本的 id 引用
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 dependencies {

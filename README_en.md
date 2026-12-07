@@ -52,6 +52,11 @@ JiZhi (几枝) is an elegant Android poetry app that delivers a classic Chinese 
 - **App Font**: 4 system fonts + custom ttf/otf files (app only, does not affect the widget)
 - **History Retention**: Keep 100 / 200 / 500 / 1000 items, or keep forever
 
+### About & Updates
+- **About Page**: App icon, version number, source code and open-source license links
+- **Check for Updates**: Queries GitHub Releases, compares versions and offers a direct APK link
+- **No ads, no data collection**: Every feature works offline; data never leaves the device
+
 ## Tech Stack
 
 | Category | Technology |
@@ -61,7 +66,7 @@ JiZhi (几枝) is an elegant Android poetry app that delivers a classic Chinese 
 | **Navigation** | Navigation Compose 2.10.2 (single Activity) |
 | **Dependency Injection** | Hilt 2.61 |
 | **Local Storage** | Room 2.8.5 + DataStore 1.3.0 |
-| **Networking** | Retrofit 2.12.0 + OkHttp 4.12.1 + kotlinx.serialization 1.13.0 |
+| **Networking** | Retrofit 3.0.0 + OkHttp 5.5.1 + kotlinx.serialization 1.13.0 |
 | **Background Tasks** | WorkManager 2.12.0 |
 | **Home Screen Widget** | Glance AppWidget 1.2.0 |
 | **Architecture** | MVI (State / Intent / SideEffect) with a pure reducer |
@@ -75,7 +80,9 @@ JiZhi/
 ├── core/
 │   ├── model/                    Pure Kotlin/JVM — zero Android dependencies
 │   │   ├── Sentence.kt               Domain model
+│   │   ├── PoemType.kt               Poem vs. Ci (词牌) enum
 │   │   ├── PoemTypeDetector.kt       Poem vs. Ci (词牌) detection
+│   │   ├── LineBreakMode.kt          Line break mode enum
 │   │   ├── LineFormatter.kt          Three-tier line breaking (single implementation)
 │   │   ├── Highlighter.kt            Precise location of the daily short line
 │   │   ├── TextHighlighter.kt        Segment splitting for highlighting
@@ -92,29 +99,35 @@ JiZhi/
 │   │   └── resources/ci_titles.json  Ci-form database (1237 entries + 272 aliases)
 │   └── data/                     Android Library
 │       ├── db/                   Room: entity / DAO / database / converters / migrations / domain mapping
-│       ├── prefs/                DataStore: token / widget cache / user settings
+│       ├── prefs/                DataStore: token / current-poem pointer / user settings
 │       ├── remote/               Retrofit API and DTOs
 │       ├── repo/                 Repository interfaces and implementations, history trimming
 │       ├── theme/                TonalSchemeBuilder (HCT-derived palettes)
 │       ├── di/                   Hilt modules (incl. @IoDispatcher)
 │       └── schemas/              Exported Room schemas (1.json / 2.json)
-└── app/                          Android Application
-    ├── ui/
-    │   ├── main/                 Home screen
-    │   ├── detail/               Detail screen
-    │   ├── history/              History screen
-    │   ├── setting/              Settings screen
-    │   ├── customtheme/          Custom theme editor and color picker
-    │   ├── navigation/           Compose Navigation
-    │   └── theme/                Theme, color scheme mapping, fonts, localized labels
-    ├── widget/glance/            Glance home-screen widget
-    ├── worker/                   WorkManager background update
-    ├── src/sharedTest/           Fakes shared by unit and instrumented tests
-    ├── src/test/                 Unit tests + screenshot tests
-    ├── src/androidTest/          Compose UI tests
-    └── src/test/screenshots/     Roborazzi baselines (6 images)
+├── app/                          Android Application
+│   ├── ui/
+│   │   ├── main/                 Home screen
+│   │   ├── detail/               Detail screen
+│   │   ├── history/              History screen
+│   │   ├── setting/              Settings screen
+│   │   ├── customtheme/          Custom theme editor and color picker
+│   │   ├── about/                About page and update check
+│   │   ├── components/           Shared widgets (card / section header / divider / setting row / selection sheet)
+│   │   ├── text/                 Poem typesetting (line breaking by measured width)
+│   │   ├── navigation/           Compose Navigation
+│   │   └── theme/                Theme, color scheme mapping, fonts, localized labels, spacing and shape tokens
+│   ├── widget/glance/            Glance home-screen widget
+│   ├── worker/                   WorkManager background update
+│   ├── src/sharedTest/           Fakes shared by unit and instrumented tests
+│   ├── src/test/                 Unit tests + screenshot tests
+│   ├── src/androidTest/          Compose UI tests
+│   └── src/test/screenshots/     Roborazzi baselines (40 images)
+├── baselineprofile/              Baseline Profile collection (macrobenchmark, needs a real device)
+├── site/                         Intro site (static, deployed to GitHub Pages)
 ├── config/detekt/                detekt config and per-module baselines
-├── tools/build_ci_titles.py      Ci-form database cleanup script
+├── buildSrc/                     Gradle convention plugins (single source for compile targets / static analysis)
+├── tools/                        Ci-form cleanup / site static + runtime checks / screenshot capture scripts
 └── docs/superpowers/             Design and plan documents (historical)
 ```
 
@@ -124,10 +137,10 @@ Dependencies flow one way: `app → core:data → core:model`.
 
 | Layer | Count | Command |
 |-------|-------|---------|
-| `core:model` unit tests (pure JVM, milliseconds) | 75 | `./gradlew :core:model:test` |
-| `core:data` unit tests (Room converters / migrations / JSON contract / palette derivation) | 22 | `./gradlew :core:data:testDebugUnitTest` |
-| `app` unit tests (ViewModel state machines / routing / theme config) | 50 | `./gradlew :app:testDebugUnitTest` |
-| Compose UI tests (device or emulator required) | 15 | `./gradlew connectedDebugAndroidTest` |
+| `core:model` unit tests (pure JVM, milliseconds) | 85 | `./gradlew :core:model:test` |
+| `core:data` unit tests (Room converters / migrations / JSON contract / palette derivation) | 38 | `./gradlew :core:data:testDebugUnitTest` |
+| `app` unit tests (ViewModel state machines / routing / theme config) | 125 | `./gradlew :app:testDebugUnitTest` |
+| Compose UI tests (device or emulator required) | 22 | `./gradlew connectedDebugAndroidTest` |
 
 ```bash
 # All unit tests
@@ -141,13 +154,30 @@ Dependencies flow one way: `app → core:data → core:model`.
 ./gradlew recordRoborazziDebug
 ```
 
+### Baseline Profile
+
+The profiles shipped by the AndroidX libraries are merged into the release
+APK automatically by AGP (`assets/dexopt/baseline.prof`). The app's **own**
+hot paths are collected by the `:baselineprofile` module through
+macrobenchmark:
+
+```bash
+./gradlew :app:generateBaselineProfile
+```
+
+This needs a **physical device** (or a rooted emulator) and a release
+signature — without `keystore.properties` the release build is unsigned and
+cannot be installed. The result is written to `app/src/release/generated/baselineProfiles/`;
+it holds expected values, so it is committed alongside the code.
+
 Unit tests cover: poem type detection, Ci-form database integrity, line-break rules,
 short-line highlighting, color parsing and palette completeness, WCAG contrast,
 update-interval conversion, Room type converters and the v1→v2 migration, API JSON contract,
-HCT palette derivation, every state transition of the five ViewModels, and route argument escaping.
+HCT palette derivation, every state transition of the six ViewModels, and route argument escaping.
 
 Visual regression covers the three picker components (palette grid / HSV picker / RGB editor)
-under both light and dark themes — 6 baselines stored in `app/src/test/screenshots/`.
+under both light and dark themes, plus baselines for the settings and about pages —
+40 baselines in total, stored in `app/src/test/screenshots/`.
 
 ## Getting Started
 
@@ -212,6 +242,22 @@ Issues and Pull Requests are welcome!
 3. Commit your changes (`git commit -m 'Add xxx'`)
 4. Push to the branch (`git push origin feature/xxx`)
 5. Create a Pull Request
+
+### After changing dependencies
+
+The project enables Gradle dependency verification
+(`gradle/verification-metadata.xml`, plus one for buildSrc), so every
+build checks the SHA-256 of each artifact. After adding or upgrading a
+dependency, regenerate the metadata — otherwise the build fails with
+"Dependency verification failed":
+
+```bash
+./gradlew --write-verification-metadata sha256 :app:assembleDebug
+./gradlew -p buildSrc --write-verification-metadata sha256 build
+```
+
+Commit the regenerated files — they hold the expected checksums, they are
+not build intermediates.
 
 ## License
 
