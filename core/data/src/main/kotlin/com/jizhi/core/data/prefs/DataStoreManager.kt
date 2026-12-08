@@ -8,7 +8,12 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.jizhi.core.model.FontId
+import com.jizhi.core.model.HistoryKeepCountOptions
 import com.jizhi.core.model.LineBreakMode
+import com.jizhi.core.model.PaletteId
+import com.jizhi.core.model.ThemeMode
+import com.jizhi.core.model.UpdateIntervalOptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -209,7 +214,8 @@ object DataStoreManager {
     // UpdateIntervalHours Flow
     fun getUpdateIntervalHoursFlow(context: Context): Flow<Float> {
         return context.widgetDataStore.data.map { preferences ->
-            preferences[KEY_UPDATE_INTERVAL_HOURS]?.toFloatOrNull() ?: 1f
+            preferences[KEY_UPDATE_INTERVAL_HOURS]?.toFloatOrNull()
+                ?: UpdateIntervalOptions.DEFAULT_HOURS
         }
     }
 
@@ -248,7 +254,7 @@ object DataStoreManager {
     private val KEY_THEME_CUSTOM_SEEDS = stringPreferencesKey("theme_custom_seeds")
 
     fun getThemeModeFlow(context: Context): Flow<String> =
-        context.widgetDataStore.data.map { it[KEY_THEME_MODE] ?: "system" }
+        context.widgetDataStore.data.map { it[KEY_THEME_MODE] ?: ThemeMode.SYSTEM.value }
 
     suspend fun getThemeMode(context: Context): String = getThemeModeFlow(context).first()
 
@@ -257,7 +263,7 @@ object DataStoreManager {
     }
 
     fun getThemePaletteFlow(context: Context): Flow<String> =
-        context.widgetDataStore.data.map { it[KEY_THEME_PALETTE] ?: "wallpaper" }
+        context.widgetDataStore.data.map { it[KEY_THEME_PALETTE] ?: PaletteId.WALLPAPER.value }
 
     suspend fun getThemePalette(context: Context): String = getThemePaletteFlow(context).first()
 
@@ -298,13 +304,20 @@ object DataStoreManager {
 const val DEFAULT_WIDGET_TEXT_SIZE = 16
 
 /** 默认保留的历史记录条数 */
-const val DEFAULT_HISTORY_KEEP_COUNT = 500
+const val DEFAULT_HISTORY_KEEP_COUNT = HistoryKeepCountOptions.DEFAULT
 
-/** 小组件默认文字色（白） */
+/**
+ * 小组件默认文字色（白）
+ *
+ * 存的是 ARGB 的**无符号** 32 位值 —— 这里的 key 是 longPreferencesKey，
+ * 直接写 `WidgetColors.WHITE`（Int，值为 -1）会存成 -1L，
+ * 与历史写入的 4294967295 对不上，颜色会被读成黑色。
+ * 所以这里必须保持 Long 字面量，不要改成 WidgetColors.WHITE。
+ */
 const val DEFAULT_WIDGET_TEXT_COLOR = 0xFFFFFFFFL
 
 /** 小组件默认背景色（透明） */
 const val DEFAULT_WIDGET_BACKGROUND_COLOR = 0L
 
 /** 默认选中的字体 id */
-const val DEFAULT_SELECTED_FONT_ID = "serif"
+const val DEFAULT_SELECTED_FONT_ID = FontId.DEFAULT_SELECTED

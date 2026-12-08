@@ -2,6 +2,7 @@ package com.jizhi.core.data.prefs
 
 import android.content.Context
 import com.jizhi.core.data.di.IoDispatcher
+import com.jizhi.core.model.FontId
 import com.jizhi.core.model.FontOption
 import com.jizhi.core.model.FontOptions
 import com.jizhi.core.model.HistoryKeepCountOptions
@@ -98,7 +99,7 @@ class DefaultWidgetPreferences @Inject constructor(
     }
 
     override suspend fun getSelectedFontOption(): FontOption =
-        getOptionById(getSelectedFontId()) ?: FontOption("serif", "serif")
+        getOptionById(getSelectedFontId()) ?: FontOptions.default
 
     /**
      * 订阅当前选中的字体
@@ -112,13 +113,12 @@ class DefaultWidgetPreferences @Inject constructor(
         ) { fontId, paths ->
             val all = FontOptions.systemFonts + paths.mapIndexed { index, path ->
                 FontOption(
-                    id = "custom_$index",
+                    id = FontId.custom(index),
                     fontFamily = path,
-                    isCustom = true,
                     fontPath = path
                 )
             }
-            all.find { it.id == fontId } ?: FontOption("serif", "serif")
+            all.find { it.id == fontId } ?: FontOptions.default
         }
 
     override suspend fun getCustomFontPaths(): List<String> = withContext(ioDispatcher) {
@@ -136,9 +136,8 @@ class DefaultWidgetPreferences @Inject constructor(
     override suspend fun getAllOptions(): List<FontOption> = withContext(ioDispatcher) {
         val customFonts = DataStoreManager.getCustomFontPaths(context).mapIndexed { index, path ->
             FontOption(
-                id = "custom_$index",
+                id = FontId.custom(index),
                 fontFamily = path,
-                isCustom = true,
                 fontPath = path
             )
         }

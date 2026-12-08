@@ -33,10 +33,12 @@ import com.jizhi.core.data.db.JiZhiDatabase
 import com.jizhi.core.data.db.toDomain
 import com.jizhi.core.data.prefs.DefaultWidgetPreferences
 import com.jizhi.core.data.prefs.WidgetSnapshot
+import com.jizhi.core.model.FontId
 import com.jizhi.core.model.LineFormatter
 import com.jizhi.ui.SentenceText
 import com.jizhi.ui.main.DefaultSentences
 import com.jizhi.ui.main.MainActivity
+import com.jizhi.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -129,10 +131,10 @@ private fun SentenceWidgetContent(
     // 传入的是字体 **id**（default / sans_serif / serif / monospace / custom_N），
     // 不是字族名。自定义 ttf 不被 Glance 支持，退回衬线。
     val fontFamilyGlance: FontFamily = when (fontFamily) {
-        "sans_serif", "sans-serif" -> FontFamily.SansSerif
-        "monospace" -> FontFamily.Monospace
-        "serif" -> FontFamily.Serif
-        "default" -> FontFamily.SansSerif
+        FontId.SANS_SERIF -> FontFamily.SansSerif
+        FontId.MONOSPACE -> FontFamily.Monospace
+        FontId.SERIF -> FontFamily.Serif
+        FontId.DEFAULT -> FontFamily.SansSerif
         else -> FontFamily.Serif
     }
 
@@ -151,7 +153,7 @@ private fun SentenceWidgetContent(
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically
         ) {

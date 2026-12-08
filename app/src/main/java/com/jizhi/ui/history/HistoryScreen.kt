@@ -67,7 +67,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.R
 import com.jizhi.core.model.LineBreakMode
 import com.jizhi.core.model.Sentence
+import com.jizhi.ui.HeroScope
+import com.jizhi.ui.HeroSource
+import com.jizhi.ui.SentenceHandoff
 import com.jizhi.ui.dynastyAuthorLabel
+import com.jizhi.ui.heroModifier
 import com.jizhi.ui.sentenceTitleLabel
 import com.jizhi.ui.text.rememberPoemLines
 import com.jizhi.ui.theme.LocalAppFontFamily
@@ -79,7 +83,9 @@ import java.util.Date
 fun HistoryScreen(
     viewModel: HistoryViewModel,
     onNavigateBack: () -> Unit = {},
-    onNavigateToDetail: (String) -> Unit = {}
+    onNavigateToDetail: (String) -> Unit = {},
+    heroScope: HeroScope? = null,
+    handoff: SentenceHandoff? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -218,7 +224,10 @@ fun HistoryScreen(
                             SentenceCard(
                                 sentence = sentence,
                                 lineBreakMode = state.lineBreakMode,
+                                heroScope = heroScope,
                                 onClick = {
+                                    // 交接给详情页 —— 共享元素动画的落点必须在过渡开始时就存在
+                                    handoff?.handoff(sentence, HeroSource.History)
                                     viewModel.processIntent(
                                         HistoryIntent.NavigateToDetail(
                                             sentence.id
@@ -320,6 +329,7 @@ fun HistoryScreen(
 fun SentenceCard(
     sentence: Sentence,
     lineBreakMode: LineBreakMode,
+    heroScope: HeroScope? = null,
     onClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onFavoriteClick: () -> Unit,
@@ -348,8 +358,12 @@ fun SentenceCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable { onClick() },
+            .clickable { onClick() }
+            // hero 共享元素：这张卡片是飞进详情页标题区的那一个。
+            // 裁剪必须放在 sharedBounds 之后 —— 过渡期间内容被画到 overlay 上，
+            // 外层的 clip 不在那条绘制链里，飞行途中圆角会丢掉。
+            .then(heroScope?.heroModifier(sentence.id, HeroSource.History) ?: Modifier)
+            .clip(RoundedCornerShape(20.dp)),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow

@@ -151,4 +151,41 @@ class DetailScreenTest {
 
         assertTrue("点击后应为已收藏", viewModel.state.value.sentence?.isFavorite == true)
     }
+
+    /**
+     * 交接过来的诗不用等查询就能显示
+     *
+     * 共享元素动画要求落点在过渡开始时就存在 ——
+     * 等 Room 查询回来才渲染，卡片只能淡出，飞行配不成对。
+     *
+     * 这里仓库里刻意查不到这一首：没有交接就只能落到错误页，
+     * 页面若能直接显示诗，就说明走的是交接那条路。
+     */
+    @Test
+    fun 交接过来的诗立即显示() {
+        val repository = FakeSentenceRepository(emptyList())
+        val viewModel = DetailViewModel(
+            context = context,
+            repository = repository,
+            widgetPreferences = DefaultWidgetPreferences(context)
+        )
+        val handoff = SentenceHandoff()
+        handoff.handoff(fakeSentence(id = "handed"), HeroSource.Home)
+
+        composeTestRule.setContent {
+            JiZhiTheme {
+                DetailScreen(
+                    viewModel = viewModel,
+                    sentenceId = "handed",
+                    handoff = handoff
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // 详情页按行渲染整首诗，短句是整行的一部分 ——
+        // 断言标题那一块更稳：它整块都是这段诗的身份
+        composeTestRule.onNodeWithText("好事近·帘外五更风", substring = true)
+            .assertIsDisplayed()
+    }
 }

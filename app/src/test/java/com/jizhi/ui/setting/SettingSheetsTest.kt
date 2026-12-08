@@ -42,7 +42,6 @@ class SettingSheetsTest {
     private fun customFont(fileName: String) = FontOption(
         id = "custom_0",
         fontFamily = "/data/fonts/$fileName",
-        isCustom = true,
         fontPath = "/data/fonts/$fileName"
     )
 

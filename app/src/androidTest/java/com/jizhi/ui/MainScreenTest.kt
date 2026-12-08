@@ -3,13 +3,20 @@ package com.jizhi.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.jizhi.R
@@ -263,5 +270,104 @@ class MainScreenTest {
             callsBefore,
             repository.networkCallCount
         )
+    }
+
+    /**
+     * 双击空白处进出全屏，顶栏与按钮行的退场
+     *
+     * 全屏是这一页唯一的手势入口：双击空白进、再双击出。
+     * 退场的东西有两处 —— 顶栏整条收起、按钮行收起 ——
+     * 都要真的从组合里消失，而不是只把 alpha 压到 0。
+     *
+     * 双击点必须落在卡片上方的空白处：卡片自身可点，点了会进详情页。
+     */
+    @Test
+    fun 双击空白进出全屏时顶栏与按钮同步退场() {
+        val repository = FakeSentenceRepository(listOf(fakeSentence()))
+        val viewModel = viewModel(repository)
+
+        var density = 1f
+        composeTestRule.setContent {
+            density = LocalDensity.current.density
+            JiZhiTheme {
+                MainScreen(viewModel = viewModel)
+            }
+        }
+        viewModel.awaitLoaded()
+        composeTestRule.waitForIdle()
+
+        val shuffleLabel = str(R.string.shuffle_button)
+        val titleLabel = str(R.string.app_bar_title)
+
+        // 卡片是可点击的，语义会向下合并 ——
+        // 默认匹配到的是卡片本身，量到的就是卡片边界
+        val cardBounds = composeTestRule
+            .onNodeWithText("帘外五更风，消受晓寒时节。")
+            .getUnclippedBoundsInRoot()
+        // 双击点落在卡片上方的空白处：卡片自身可点，点了会进详情页
+        val blankPoint = Offset(
+            x = ((cardBounds.left + cardBounds.right) / 2).value * density,
+            y = (cardBounds.top - 60.dp).value * density
+        )
+
+        composeTestRule.onRoot().performTouchInput { doubleClick(blankPoint) }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(shuffleLabel).assertDoesNotExist()
+        composeTestRule.onNodeWithText(titleLabel).assertDoesNotExist()
+        // 诗句始终在，只是外框退场
+        composeTestRule.onNodeWithText("帘外五更风，消受晓寒时节。").assertIsDisplayed()
+
+        // 再双击一次退出全屏，按钮与顶栏都要回来
+        composeTestRule.onRoot().performTouchInput { doubleClick(blankPoint) }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(shuffleLabel).assertIsDisplayed()
+        composeTestRule.onNodeWithText(titleLabel).assertIsDisplayed()
+    }
+
+    /**
+     * 点收藏不能让诗句重播一遍
+     *
+     * 收藏会改到 Sentence.isFavorite —— 若拿整个 Sentence 当诗句切换的 key，
+     * 每次点收藏心形都会把整首诗淡出再淡入一遍，看着像闪了一下。
+     *
+     * 断言方式：冻结时钟，在收藏触发后的 100ms 采样。
+     * 诗句若正在重播，过渡期里新旧两份内容同时存在，
+     * 同一句诗会对应两个语义节点。
+     */
+    @Test
+    fun 点收藏时诗句不重播() {
+        val repository = FakeSentenceRepository(listOf(fakeSentence()))
+        val viewModel = viewModel(repository)
+
+        composeTestRule.setContent {
+            JiZhiTheme {
+                MainScreen(viewModel = viewModel)
+            }
+        }
+        viewModel.awaitLoaded()
+        composeTestRule.waitForIdle()
+
+        val poem = "帘外五更风，消受晓寒时节。"
+
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            composeTestRule
+                .onNodeWithContentDescription(str(R.string.content_description_favorite))
+                .performClick()
+            composeTestRule.mainClock.advanceTimeBy(100)
+
+            // 收藏确实翻了就说明点击已经生效 ——
+            // 否则「只有一个节点」只是因为点击还没被处理，断言等于没测
+            assertTrue("收藏应已翻转", viewModel.state.value.isFavorite)
+
+            val nodes = composeTestRule
+                .onAllNodesWithText(poem, useUnmergedTree = true)
+                .fetchSemanticsNodes()
+            assertEquals("点收藏不该让诗句重播", 1, nodes.size)
+        } finally {
+            composeTestRule.mainClock.autoAdvance = true
+        }
     }
 }

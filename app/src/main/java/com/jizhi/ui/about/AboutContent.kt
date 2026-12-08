@@ -59,7 +59,7 @@ fun AboutContent(
     Column(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm)
         ) {
             item { AboutHeader(versionName = state.versionName, buildDate = state.buildDate) }
 
@@ -118,7 +118,7 @@ fun AboutContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = Spacing.md, vertical = Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -140,7 +140,7 @@ private fun AboutHeader(versionName: String, buildDate: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
+            .padding(vertical = Spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AppIcon()

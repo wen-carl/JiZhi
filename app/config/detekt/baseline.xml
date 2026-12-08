@@ -4,22 +4,19 @@
   <CurrentIssues>
     <ID>CyclomaticComplexMethod:ColorSchemeMapper.kt$ColorSchemeMapper$fun toColorScheme(palette: PaletteColors, dark: Boolean): ColorScheme</ID>
     <ID>CyclomaticComplexMethod:HistoryViewModel.kt$HistoryViewModel$internal fun reduce(state: HistoryState, intent: HistoryIntent): HistoryState</ID>
-    <ID>CyclomaticComplexMethod:MainScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun MainScreen( viewModel: MainViewModel, onNavigateToHistory: () -&gt; Unit = {}, onNavigateToSettings: () -&gt; Unit = {}, onNavigateToDetail: (String) -&gt; Unit = {} )</ID>
+    <ID>CyclomaticComplexMethod:MainScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun MainScreen( viewModel: MainViewModel, onNavigateToHistory: () -&gt; Unit = {}, onNavigateToSettings: () -&gt; Unit = {}, onNavigateToDetail: (String) -&gt; Unit = {}, heroScope: HeroScope? = null, handoff: SentenceHandoff? = null )</ID>
     <ID>CyclomaticComplexMethod:MainViewModel.kt$MainViewModel$internal fun reduce(state: MainState, intent: MainIntent): MainState</ID>
     <ID>CyclomaticComplexMethod:SettingViewModel.kt$SettingViewModel$fun processIntent(intent: SettingIntent)</ID>
     <ID>CyclomaticComplexMethod:SettingViewModel.kt$SettingViewModel$internal fun reduce(state: SettingState, intent: SettingIntent): SettingState</ID>
     <ID>CyclomaticComplexMethod:ThemeLabels.kt$@Composable fun BackgroundColorOption.label(): String</ID>
-    <ID>LongMethod:DetailScreen.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun DetailContent( sentence: Sentence, lineBreakMode: LineBreakMode, modifier: Modifier = Modifier )</ID>
-    <ID>LongMethod:DetailScreen.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun DetailScreen( viewModel: DetailViewModel, sentenceId: String, onNavigateBack: () -&gt; Unit = {} )</ID>
-    <ID>LongMethod:HistoryScreen.kt$@Composable fun SentenceCard( sentence: Sentence, lineBreakMode: LineBreakMode, onClick: () -&gt; Unit, onDeleteClick: () -&gt; Unit, onFavoriteClick: () -&gt; Unit, onWidgetClick: () -&gt; Unit )</ID>
-    <ID>LongMethod:HistoryScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun HistoryScreen( viewModel: HistoryViewModel, onNavigateBack: () -&gt; Unit = {}, onNavigateToDetail: (String) -&gt; Unit = {} )</ID>
-    <ID>LongMethod:MainScreen.kt$@Composable private fun MainContent( sentence: Sentence, lineBreakModeState: LineBreakMode, onRefresh: () -&gt; Unit, onShuffle: () -&gt; Unit, onSentenceClick: () -&gt; Unit )</ID>
-    <ID>LongMethod:MainScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun MainScreen( viewModel: MainViewModel, onNavigateToHistory: () -&gt; Unit = {}, onNavigateToSettings: () -&gt; Unit = {}, onNavigateToDetail: (String) -&gt; Unit = {} )</ID>
+    <ID>LongMethod:DetailScreen.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun DetailContent( sentence: Sentence, lineBreakMode: LineBreakMode, heroScope: HeroScope? = null, heroSource: HeroSource? = null, modifier: Modifier = Modifier )</ID>
+    <ID>LongMethod:DetailScreen.kt$@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable fun DetailScreen( viewModel: DetailViewModel, sentenceId: String, onNavigateBack: () -&gt; Unit = {}, heroScope: HeroScope? = null, handoff: SentenceHandoff? = null )</ID>
+    <ID>LongMethod:HistoryScreen.kt$@Composable fun SentenceCard( sentence: Sentence, lineBreakMode: LineBreakMode, heroScope: HeroScope? = null, onClick: () -&gt; Unit, onDeleteClick: () -&gt; Unit, onFavoriteClick: () -&gt; Unit, onWidgetClick: () -&gt; Unit )</ID>
+    <ID>LongMethod:HistoryScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun HistoryScreen( viewModel: HistoryViewModel, onNavigateBack: () -&gt; Unit = {}, onNavigateToDetail: (String) -&gt; Unit = {}, heroScope: HeroScope? = null, handoff: SentenceHandoff? = null )</ID>
+    <ID>LongMethod:MainScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun MainScreen( viewModel: MainViewModel, onNavigateToHistory: () -&gt; Unit = {}, onNavigateToSettings: () -&gt; Unit = {}, onNavigateToDetail: (String) -&gt; Unit = {}, heroScope: HeroScope? = null, handoff: SentenceHandoff? = null )</ID>
     <ID>LongMethod:NavGraph.kt$@Composable fun JiZhiNavGraph( navController: NavHostController, startDestination: String = NavRoutes.MAIN )</ID>
-    <ID>LongMethod:SettingViewModel.kt$SettingViewModel$internal fun reduce(state: SettingState, intent: SettingIntent): SettingState</ID>
     <ID>SwallowedException:DetailViewModel.kt$DetailViewModel$e: Exception</ID>
     <ID>SwallowedException:HistoryViewModel.kt$HistoryViewModel$e: Exception</ID>
-    <ID>SwallowedException:MainViewModel.kt$MainViewModel$e: Exception</ID>
     <ID>SwallowedException:SentenceUpdateWorker.kt$SentenceUpdateWorker$e: Exception</ID>
     <ID>TooGenericExceptionCaught:DetailViewModel.kt$DetailViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:HistoryViewModel.kt$HistoryViewModel$e: Exception</ID>

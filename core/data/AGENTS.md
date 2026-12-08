@@ -26,7 +26,7 @@ core/data/src/main/kotlin/com/jizhi/core/data/
 │   ├── WidgetCache.kt         # 当前诗指针与 Token
 │   └── WidgetSnapshot.kt      # 小组件渲染的配置快照
 ├── remote/       # Retrofit
-│   ├── SentenceResponse.kt    # DTO（@Serializable）+ toDomain()
+│   ├── SentenceResponse.kt    # DTO（@Serializable）+ toDomain() + isSuccess/successData
 │   ├── JinrishiciApiService.kt
 │   ├── GitHubReleaseApiService.kt  # 检查更新的 Release 接口 + Release/Asset DTO
 │   └── VersionComparator.kt   # 版本号比较与归一化
@@ -94,7 +94,9 @@ core/data/src/main/kotlin/com/jizhi/core/data/
   小组件与首页都按这个指针去库里取，两边显示的自然是同一首
 
 ### API 错误处理
-- `SentenceResponse.status == "success"` 表示成功
+- 判断成功统一走 `SentenceResponse.isSuccess` / `TokenResponse.isSuccess`，
+  取数据走 `SentenceResponse.successData`（失败时统一返回 null）；
+  **禁止**在业务代码里直接比较 `status` 字面量
 - 网络异常捕获后返回 `Result.failure`，由 UI 层处理 Loading/Error 状态
 - `SentenceRequestException` 只携带服务端原文，**不含本地化文案**
 
@@ -123,3 +125,5 @@ core/data/src/main/kotlin/com/jizhi/core/data/
 6. **禁止** 用 `as` / `as?` 做类型转换（改用 `getSystemService(Class)` 等安全写法）
 7. **禁止** 让实体或 DTO 类型越过本层边界
 8. **禁止** 在本层写面向用户的显示文案
+9. **禁止** 在任何 git 操作里添加 AI 署名（提交信息、PR 描述、评论中的
+   `Co-Authored-By: ...`、`Generated with [Claude Code]` 等共同作者或生成标记）

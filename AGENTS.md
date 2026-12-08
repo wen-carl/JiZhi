@@ -34,6 +34,7 @@ JiZhi（今日诗词）是一款基于 Kotlin + Jetpack Compose + Hilt + Room + 
 | 翻译展示 | ✅ 完成 | `app/ui/detail/DetailScreen.kt` |
 | 喜欢/收藏功能 | ✅ 完成 | `core/data/repo/` |
 | 多语言 | ✅ 完成 | `app/LocaleManager.kt` |
+| 动效（令牌 / 全屏 / 过渡 / hero） | ✅ 完成 | `app/ui/theme/Motion.kt` + `app/ui/HeroScope.kt` |
 | 关于页与检查更新 | ✅ 完成 | `app/ui/about/AboutScreen.kt` + `core/data/remote/GitHubReleaseApiService.kt` |
 
 ## 入口点
@@ -87,7 +88,7 @@ JiZhi/
 │   │   ├── about/          关于页与检查更新（含下载链接白名单）
 │   │   ├── components/     通用构件（AppCard / SectionHeader / GroupDivider / SettingRow / SelectionSheet）
 │   │   ├── text/           诗词排版（PoemText —— 按真实测量宽度断行）
-│   │   └── theme/          主题、配色映射、字体、本地化标签、间距与形状令牌
+│   │   └── theme/          主题、配色映射、字体、本地化标签、间距与形状令牌、动效令牌
 │   ├── widget/glance/      Glance 桌面小组件
 │   ├── worker/             WorkManager 定时更新
 │   ├── src/sharedTest/     单测与仪器测试共用的假实现
@@ -321,7 +322,10 @@ Debug 构建始终使用 AGP 默认 debug 签名。
 | `pages.yml` | push 到 main/master（`site/**` 变更）或手动触发 | 纯静态介绍页部署到 GitHub Pages |
 
 **非标准模式:**
-- **Tencent 镜像**: `settings.gradle.kts` 使用腾讯 CDN 镜像
+- **Tencent 镜像**: `settings.gradle.kts` 与 `buildSrc/settings.gradle.kts` 使用腾讯 CDN 镜像；
+  **Gradle 发行包**同样走腾讯镜像 —— 根项目与 buildSrc 各有一份
+  `gradle-wrapper.properties`，都带 `distributionSha256Sum` 校验下载字节。
+  **升级 Gradle 版本时必须同时改这两处的版本号与摘要**
 - **版本名**: 从 git tag 自动计算 (XX.YY.ZZ 格式)
 - **versionCode**: Unix 时间戳 (秒) 而非递增整数
 - **APK 命名**: `JiZhi-$versionName-$versionCode-$buildType.apk`
@@ -359,6 +363,9 @@ Debug 构建始终使用 AGP 默认 debug 签名。
 4. 单元测试通过后再提交
 5. 禁止提交构建/测试中间产物；若方案必须提交生成物（如 Roborazzi 基线 PNG），
    须在提交信息正文里说明其性质与理由
+6. **禁止**在任何 git 操作里添加 AI 署名。提交信息、PR 描述、Issue/PR 评论中都不得
+   出现 `Co-Authored-By: Claude ... <noreply@anthropic.com>`、`Co-authored-by: ...`、
+   `Generated with [Claude Code]` 之类的共同作者标记或生成标记。提交信息只描述改动本身。
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence

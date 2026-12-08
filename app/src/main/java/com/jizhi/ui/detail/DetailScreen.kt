@@ -58,7 +58,11 @@ import com.jizhi.core.model.LineBreakMode
 import com.jizhi.core.model.PoemType
 import com.jizhi.core.model.PoemTypeDetector
 import com.jizhi.core.model.Sentence
+import com.jizhi.ui.HeroScope
+import com.jizhi.ui.HeroSource
+import com.jizhi.ui.SentenceHandoff
 import com.jizhi.ui.dynastyAuthorLabel
+import com.jizhi.ui.heroModifier
 import com.jizhi.ui.sentenceTitleLabel
 import com.jizhi.ui.text.rememberHighlightedSegments
 import com.jizhi.ui.theme.LocalAppFontFamily
@@ -69,7 +73,9 @@ import kotlinx.coroutines.flow.collectLatest
 fun DetailScreen(
     viewModel: DetailViewModel,
     sentenceId: String,
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    heroScope: HeroScope? = null,
+    handoff: SentenceHandoff? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -139,16 +145,26 @@ fun DetailScreen(
             )
         }
     ) { paddingValues ->
+        // 交接过来的诗在第一帧就能用上，不必等 Room 查询 ——
+        // 共享元素动画要求落点在过渡开始时就存在，
+        // 等查询回来才渲染，卡片只能淡出，飞行配不成对。
+        // 交接过来的诗在第一帧就能用上，不必等 Room 查询 ——
+        // 共享元素动画要求落点在过渡开始时就存在，
+        // 等查询回来才渲染，卡片只能淡出，飞行配不成对。
+        //
+        // 来源也一并取用：共享元素的 key 按入口区分，
+        // 详情页才知道该跟首页还是历史页的卡片配成一对。
+        val handed = handoff?.take(sentenceId)
+        val sentence = state.sentence ?: handed?.sentence
         when {
-            state.isLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
+            sentence != null -> {
+                DetailContent(
+                    sentence = sentence,
+                    lineBreakMode = state.lineBreakMode,
+                    heroScope = heroScope,
+                    heroSource = handed?.source,
+                    modifier = Modifier.padding(paddingValues)
+                )
             }
 
             state.error != null -> {
@@ -165,12 +181,15 @@ fun DetailScreen(
                 }
             }
 
-            state.sentence != null -> {
-                DetailContent(
-                    sentence = state.sentence!!,
-                    lineBreakMode = state.lineBreakMode,
-                    modifier = Modifier.padding(paddingValues)
-                )
+            else -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
             }
         }
     }
@@ -181,6 +200,8 @@ fun DetailScreen(
 private fun DetailContent(
     sentence: Sentence,
     lineBreakMode: LineBreakMode,
+    heroScope: HeroScope? = null,
+    heroSource: HeroSource? = null,
     modifier: Modifier = Modifier
 ) {
     val poemTypeDetector = remember { PoemTypeDetector(CiTitlesLoader.loadDefault()) }
@@ -229,24 +250,39 @@ private fun DetailContent(
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = stringResource(R.string.format_title_poem, sentenceTitleLabel(sentence.title)),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    fontFamily = LocalAppFontFamily.current,
-                    lineHeight = 36.sp
-                )
+                // hero 共享元素的落点 —— 诗句卡片飞过来就变成这块标题。
+                // 没有交接就没有来源，也就没有 key —— 此时不挂共享元素，
+                // 详情页照常显示，只是没有飞入动画。
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            heroSource?.let { heroScope?.heroModifier(sentence.id, it) } ?: Modifier
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.format_title_poem,
+                            sentenceTitleLabel(sentence.title)
+                        ),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        fontFamily = LocalAppFontFamily.current,
+                        lineHeight = 36.sp
+                    )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = dynastyAuthorLabel(sentence.dynasty, sentence.author),
-                    fontSize = 16.sp,
-                    fontFamily = LocalAppFontFamily.current,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
+                    Text(
+                        text = dynastyAuthorLabel(sentence.dynasty, sentence.author),
+                        fontSize = 16.sp,
+                        fontFamily = LocalAppFontFamily.current,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 // 用留白而非分割线分隔标题与正文 —— 与主屏保持一致
                 Spacer(modifier = Modifier.height(24.dp))
