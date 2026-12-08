@@ -31,7 +31,10 @@ ui/
 ├── theme/         # Theme.kt, ThemeConfig.kt, ThemeManager.kt, ThemeLabels.kt
 │                  # + ColorSchemeMapper.kt, AppFont.kt, Type.kt
 │                  # + Spacing.kt, AppShapes.kt
+│                  # + Motion.kt（动效令牌：时长与曲线的唯一来源）
 ├── text/PoemText.kt   # 诗词排版：按真实测量宽度断行
+├── HeroScope.kt       # hero 共享元素的作用域（共享元素 + 转场作用域）
+├── SentenceHandoff.kt # 页面间交接用的诗句暂存
 ├── SentenceText.kt    # 标题/朝代/作者的本地化兜底（Compose 与非 Compose 两套）
 └── ContextExtensions.kt   # Context.findActivity()
 ```
@@ -53,6 +56,8 @@ ui/
 | 调整配色角色映射 | `theme/ColorSchemeMapper.kt` |
 | 调整枚举显示名 | `theme/ThemeLabels.kt` |
 | 调整应用级字体 | `theme/AppFont.kt` |
+| 调整动效时长与曲线 | `theme/Motion.kt` |
+| 改诗句卡片飞进详情页的 hero | `HeroScope.kt`, `main/MainScreen.kt`, `detail/DetailScreen.kt` |
 | 修改路由 | `navigation/NavGraph.kt`, `navigation/NavRoutes.kt` |
 | 补本地化兜底文案 | `SentenceText.kt` |
 
@@ -102,6 +107,24 @@ fun processIntent(intent: MainIntent) {
 - 应用级字体经 `LocalAppFontFamily` 下发，**禁止**在 Text 上硬编码字体
 - 枚举显示名集中在 `ThemeLabels.kt`，用 `stringResource` 解析，**禁止**硬编码中文
 
+### 动效
+- 时长与曲线一律取自 `theme/Motion.kt`，**禁止**在页面里内联参数 ——
+  三个动效要走在同一条时间轴上，参数分散写必然漂移
+- 顶栏这类「占位高度会变」的容器用 `AnimatedVisibility` 折叠，**不要**用 `if` ——
+  `if` 让 Scaffold 的 `paddingValues.top` 瞬间归零，内容区骤然长高，
+  诗句卡片被硬顶上跳半个顶栏的高度
+- 顶栏会收起的页面要显式摘掉 Scaffold 的顶部 inset ——
+  顶栏 slot 为空时 Scaffold 会把状态栏 inset 顶给内容区，
+  而全屏时状态栏已经隐藏，那块 inset 仍把内容区顶下去约 140px，卡片会偏离屏幕中心
+- 诗句内容切换的 key 只收影响渲染的字段（`PoemCardContent`）——
+  拿整个 `Sentence` 当 key 的话，点一次收藏就会把整首诗重播一遍
+- 共享元素的落点必须在过渡开始时就存在 ——
+  详情页的数据来自 Room 查询，要靠 `SentenceHandoff` 把诗提前交接过去
+- 共享元素的 key 必须带上**来源**（`HeroSource`）——
+  共享元素只按 key 配对，不管两个元素来自哪个页面；
+  历史列表里必然有当前诗，两边 key 相同的话，
+  打开历史时首页那张卡片会跟历史里的同诗条目配成一对，卡片莫名飞进列表
+
 ### 通用组件（`ui/components/`）
 设置页、关于页、自定义主题页共用同一套视觉构件。新增设置项时优先复用，
 不要各页各写一套 —— 同一类东西在不同页长得不一样，是最刺眼的失分。
@@ -139,3 +162,6 @@ fun processIntent(intent: MainIntent) {
 10. **禁止** 让 Room 实体或网络 DTO 进入 UI 层，上层只认 `Sentence`
 11. **禁止** 在 Composable 里写面向用户的文案，一律走 `stringResource`
 12. **禁止** 绕过 `reduce` 直接改 State —— 状态迁移必须留在纯函数里
+13. **禁止** 在任何 git 操作里添加 AI 署名 —— 提交信息、PR 描述、Issue/PR 评论中
+    都不得出现 `Co-Authored-By: ...` / `Generated with [Claude Code]` 之类的
+    共同作者标记或工具生成标记，提交信息只描述改动本身

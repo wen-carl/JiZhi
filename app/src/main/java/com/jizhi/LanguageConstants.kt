@@ -32,6 +32,8 @@ object LanguageConstants {
 
     /**
      * 默认语言（跟随系统）
+     *
+     * 取自枚举本身，不另写一份字面量 —— 枚举改了这里不会跟着改。
      */
-    const val DEFAULT_LANGUAGE = "system"
+    val DEFAULT_LANGUAGE = Language.SYSTEM.value
 }

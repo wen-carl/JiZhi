@@ -61,7 +61,7 @@
 │  Sentence（领域模型） PoemType PoemTypeDetector LineBreakMode        │
 │  LineFormatter Highlighter TextHighlighter ColorParser              │
 │  ColorPalette PaletteId PresetPalettes ThemeSeeds ThemeMode          │
-│  ColorRole Contrast WidgetOptions                                    │
+│  ColorRole Contrast WidgetOptions FontId                             │
 │  CiTitlesLoader + resources/ci_titles.json                           │
 └──────────────────────────────────────────────────────────────────────┘
 ```
@@ -271,7 +271,8 @@ ThemeSeeds(primary, secondary, tertiary, background)
 
 `core:model` 是纯 JVM 模块，拿不到 `R.string`。因此：
 
-- 枚举只保留**数值**（`LineBreakMode`、`UpdateIntervalOptions`、`HistoryKeepCountOptions`）。
+- 本层只保留**数值与稳定标识**（`LineBreakMode`、`UpdateIntervalOptions`、
+  `HistoryKeepCountOptions`、`WidgetColors` 色值、`FontId` 字体 id）。
 - 显示名集中在 `app/ui/theme/ThemeLabels.kt`，用 `stringResource` 按当前语言解析。
 - 缺失的标题/朝代/作者以**空串**落库，渲染时由 `app/ui/SentenceText.kt` 补上本地化兜底。
 
@@ -372,6 +373,24 @@ doWork()
 `CustomThemeViewModel` 的作用域覆盖整个导航图（在 `JiZhiNavGraph` 顶层取 `hiltViewModel()`）：
 若在各自的 composable 内取，会解析到所在 back stack entry 的 ViewModelStore，
 选色页与槽位页将拿到不同实例，选中的颜色会丢。
+
+**hero 共享元素**：整块 `NavHost` 落在 `SharedTransitionLayout` 里 ——
+起点与终点要能被认成同一个元素，得在同一个作用域里才认得出来。
+首页与历史页的诗句卡片是起点，详情页的标题区（诗题 + 朝代作者）是落点，
+卡片从一个边界飞到另一个边界，返回时原路飞回。
+两个作用域（`SharedTransitionScope` 与 `AnimatedVisibilityScope`）由导航图持有，
+经 `HeroScope` 往下传 —— `SharedTransitionScope` 没有配套的 CompositionLocal。
+
+共享元素只按 key 配对，不关心两个元素来自哪个页面。首页与历史页的卡片
+因此必须用**带来源的 key**（`HeroSource`）：历史列表里必然有当前诗，
+两边 key 相同的话，打开历史时首页那张卡片会跟历史里的同诗条目配成一对，
+卡片莫名飞进列表。来源随 `SentenceHandoff` 一起交接，详情页据此拼出
+与起点一致的 key。
+
+**页面间交接**：详情页的数据来自 Room 查询，等查询回来才渲染的话，
+共享元素的落点在过渡开始时还不存在，卡片只能淡出、飞行配不成对。
+`SentenceHandoff` 让首页与历史页在跳转前把整首诗交接过去，详情页第一帧即可取用 ——
+暂存只是把「这一页要显示的东西」提前递过去，详情页随后仍以 Room 为准。
 
 ---
 
@@ -519,7 +538,9 @@ DTO 统一用 kotlinx.serialization（`@Serializable`），字段名与 JSON key
 
 - 系统字体：DataStore 保存字体 id
 - 自定义字体：字体文件复制到应用私有目录，保存路径
-- 运行时通过 `FontOptions.getTypeface()` / `rememberAppFontFamily()` 加载
+- 运行时通过 `rememberAppFontFamily()` 加载（`app/ui/theme/AppFont.kt`）
+- 字体 id 由 `core:model` 的 `FontId` 定义，是**持久化契约** ——
+  改名会让老用户已保存的字体设置失效
 - Glance 只支持系统字族，自定义 ttf 仅作用于 App 内
 
 ### 5. 配置实时生效

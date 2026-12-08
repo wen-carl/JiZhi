@@ -45,6 +45,35 @@ data class SentenceOrigin(
 )
 
 /**
+ * 服务端表示「成功」的 status 取值
+ *
+ * 全项目唯一定义处 —— 调用方一律走 [isSuccess] 判断，
+ * 不要在业务代码里直接比较 status 字面量。
+ */
+const val API_STATUS_SUCCESS = "success"
+
+/**
+ * 诗句响应是否成功
+ */
+val SentenceResponse.isSuccess: Boolean
+    get() = status == API_STATUS_SUCCESS
+
+/**
+ * Token 响应是否成功
+ */
+val TokenResponse.isSuccess: Boolean
+    get() = status == API_STATUS_SUCCESS
+
+/**
+ * 成功时的诗句数据
+ *
+ * 失败时统一返回 null，调用方不必再重复写
+ * 「status 是不是 success 且 data 是不是 null」这一组判断。
+ */
+val SentenceResponse.successData: SentenceData?
+    get() = if (isSuccess) data else null
+
+/**
  * Token 响应
  */
 @Serializable

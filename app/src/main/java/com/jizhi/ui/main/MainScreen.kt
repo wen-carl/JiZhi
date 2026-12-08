@@ -1,15 +1,23 @@
 package com.jizhi.ui.main
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -18,10 +26,17 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -53,9 +68,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -69,12 +86,16 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jizhi.R
 import com.jizhi.core.model.LineBreakMode
-import com.jizhi.core.model.Sentence
+import com.jizhi.ui.HeroScope
+import com.jizhi.ui.HeroSource
+import com.jizhi.ui.SentenceHandoff
 import com.jizhi.ui.dynastyAuthorLabel
 import com.jizhi.ui.findActivity
+import com.jizhi.ui.heroModifier
 import com.jizhi.ui.sentenceTitleLabel
 import com.jizhi.ui.text.rememberPoemLines
 import com.jizhi.ui.theme.LocalAppFontFamily
+import com.jizhi.ui.theme.Motion
 import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,7 +104,9 @@ fun MainScreen(
     viewModel: MainViewModel,
     onNavigateToHistory: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
-    onNavigateToDetail: (String) -> Unit = {}
+    onNavigateToDetail: (String) -> Unit = {},
+    heroScope: HeroScope? = null,
+    handoff: SentenceHandoff? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -100,6 +123,16 @@ fun MainScreen(
     var showControls by rememberSaveable { mutableStateOf(false) }
 
     val view = LocalView.current
+    val haptic = LocalHapticFeedback.current
+
+    // 全屏时把内容外边距放大：卡片四周留白更宽，画面更安静。
+    // 这个变化必须与顶栏折叠、按钮收起走同一条时间轴（见 Motion.layoutDp），
+    // 否则三者各自动一下，反而更乱。
+    val contentPadding by animateDpAsState(
+        targetValue = if (isFullscreen) 40.dp else 24.dp,
+        animationSpec = Motion.layoutDp,
+        label = "contentPadding"
+    )
 
     LaunchedEffect(isFullscreen) {
         val window = view.context.findActivity()?.window ?: return@LaunchedEffect
@@ -140,9 +173,31 @@ fun MainScreen(
     }
 
     Scaffold(
+        // 摘掉顶部 inset，只保留横向与底部。
+        //
+        // Scaffold 在顶栏 slot 为空时会把顶部 inset 顶给内容区
+        // （见 material3 Scaffold.kt:261）—— 全屏时状态栏已经隐藏，
+        // 这块 inset 却还在，内容区被顶下去约 140px，
+        // 诗句卡片因此偏离屏幕中心。顶栏在时这块 inset 由 TopAppBar 自己吃，
+        // 顶栏收起时就不该再留。
+        contentWindowInsets = WindowInsets.systemBars
+            .union(WindowInsets.displayCutout)
+            .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
         topBar = {
-            // 全屏时整条顶栏收起，标题与三个图标按钮都不占位
-            if (!isFullscreen) {
+            // 全屏时整条顶栏收起，标题与三个图标按钮都不占位。
+            //
+            // 用 AnimatedVisibility 而不是 if —— 这是修掉「诗句卡片硬跳」的关键：
+            // if 会让 Scaffold 的 paddingValues.top 瞬间从顶栏高归零，
+            // 内容区骤然长高、诗句卡片被硬顶上跳半个顶栏的高度；
+            // 而 AnimatedVisibility 会让顶栏高度逐帧收缩，
+            // paddingValues 跟着逐帧变化，卡片的位移才是连续的。
+            AnimatedVisibility(
+                visible = !isFullscreen,
+                enter = expandVertically(animationSpec = Motion.layoutSize) +
+                    fadeIn(animationSpec = Motion.layout),
+                exit = shrinkVertically(animationSpec = Motion.layoutSize) +
+                    fadeOut(animationSpec = Motion.layout)
+            ) {
                 TopAppBar(
                     title = { Text(stringResource(R.string.app_bar_title)) },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -221,7 +276,7 @@ fun MainScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(24.dp)
+                .padding(contentPadding)
                 // 双击空白处全屏 / 退出全屏。
                 // 手势挂在整块内容区上，诗句卡片与按钮各自消费自己的点击，
                 // 因此双击卡片仍然是「进详情」，只有双击空白才是「全屏」。
@@ -231,10 +286,12 @@ fun MainScreen(
                             // 全屏时单击空白处唤出/收起控制层；
                             // 非全屏时按钮行本来就常驻，不需要这个手势
                             if (isFullscreen) {
+                                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                                 showControls = !showControls
                             }
                         },
                         onDoubleTap = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             isFullscreen = !isFullscreen
                             if (!isFullscreen) {
                                 showControls = false
@@ -262,13 +319,20 @@ fun MainScreen(
 
                 state.sentence != null -> {
                     MainContent(
-                        sentence = state.sentence!!,
-                        lineBreakModeState = state.lineBreakMode,
-                        isFullscreen = isFullscreen,
-                        showControls = showControls,
+                        state = state,
+                        // 全屏时按钮默认收起，单击空白处才唤出
+                        controlsVisible = !isFullscreen || showControls,
+                        busy = when {
+                            state.isRefreshing -> BusyAction.Refresh
+                            state.isShuffling -> BusyAction.Shuffle
+                            else -> BusyAction.None
+                        },
+                        heroScope = heroScope,
                         onRefresh = { viewModel.processIntent(MainIntent.Refresh) },
                         onShuffle = { viewModel.processIntent(MainIntent.Shuffle) },
                         onSentenceClick = {
+                            // 交接给详情页 —— 共享元素动画的落点必须在过渡开始时就存在
+                            state.sentence?.let { handoff?.handoff(it, HeroSource.Home) }
                             viewModel.processIntent(
                                 MainIntent.NavigateToDetail(
                                     state.sentence!!.id
@@ -293,16 +357,46 @@ private fun LoadingContent() {
     }
 }
 
+/**
+ * 触发诗句重播的最小内容
+ *
+ * 只收「影响诗句卡片渲染」的字段。收藏状态变了不算 ——
+ * 收藏心形翻转会改到 Sentence.isFavorite，拿整个 Sentence 当 key 的话，
+ * 每次点收藏都会把整首诗淡出再淡入一遍。
+ */
+private data class PoemCardContent(
+    val id: String,
+    val content: String,
+    val title: String,
+    val dynasty: String,
+    val author: String
+)
+
+/**
+ * 首页上正在进行的动作
+ *
+ * 一次只会有一个 —— 刷新与换一句互斥。
+ * 用来决定按钮是置灰还是转圈：转圈的只出现在正在跑的那个按钮上。
+ */
+private enum class BusyAction {
+    None,
+    Refresh,
+    Shuffle
+}
+
 @Composable
 private fun MainContent(
-    sentence: Sentence,
-    lineBreakModeState: LineBreakMode,
-    isFullscreen: Boolean,
-    showControls: Boolean,
+    state: MainState,
+    controlsVisible: Boolean,
+    busy: BusyAction,
+    heroScope: HeroScope?,
     onRefresh: () -> Unit,
     onShuffle: () -> Unit,
     onSentenceClick: () -> Unit
 ) {
+    // 没有诗就没有卡片可画 —— 调用方已判过非空，这里只是不把断言写进类型里
+    val sentence = state.sentence ?: return
+
     // 测量用的样式必须与实际渲染的样式完全一致 ——
     // 字间距、字重差一点，量出来的宽度就偏，行就断歪了。
     val poemStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -312,13 +406,39 @@ private fun MainContent(
         lineHeight = 48.sp
     )
 
+    val cardContent = PoemCardContent(
+        id = sentence.id,
+        content = sentence.content,
+        title = sentence.title,
+        dynasty = sentence.dynasty,
+        author = sentence.author
+    )
+
+    // 换一句时诗句整体淡出淡入：旧句上移淡出，新句下方淡入。
+    //
+    // 用同一条 transition 的 isRunning 判断「现在正在换」——
+    // 换的过程中不接受点击，免得诗句还没落定就跳进详情，
+    // 起点对不上屏幕上的字。
+    val contentTransition = updateTransition(targetState = cardContent, label = "poemCard")
+    val isSwitching = contentTransition.isRunning
+
+    // 位移量固定 12dp，不按内容高度算 ——
+    // 内容高度随诗句行数变，按比例算的话长句会飞得很远
+    val density = LocalDensity.current
+    val shiftPx = with(density) { 12.dp.roundToPx() }
+
+    // hero 共享元素：这张卡片就是飞进详情页标题区的那一个。
+    // 没有 heroScope 时（单页测试）不做共享元素，页面照常工作。
+    val heroBoundsModifier = heroScope?.heroModifier(sentence.id, HeroSource.Home) ?: Modifier
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onSentenceClick),
+                .clickable(enabled = !isSwitching, onClick = onSentenceClick)
+                .then(heroBoundsModifier),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -338,42 +458,85 @@ private fun MainContent(
                     .padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                PoemBody(
-                    content = sentence.content,
-                    mode = lineBreakModeState,
-                    style = poemStyle
-                )
-
-                // 用留白而非分割线分隔诗句与出处 —— 现代做法，视觉更安静
-                Spacer(modifier = Modifier.height(28.dp))
-
-                Text(
-                    text = sentenceTitleLabel(sentence.title),
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFamily = LocalAppFontFamily.current,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = dynastyAuthorLabel(sentence.dynasty, sentence.author),
-                    fontSize = 13.sp,
-                    fontFamily = LocalAppFontFamily.current,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                PoemCardBody(
+                    transition = contentTransition,
+                    lineBreakModeState = state.lineBreakMode,
+                    poemStyle = poemStyle,
+                    shiftPx = shiftPx
                 )
             }
         }
 
         // 换一句 / 刷新 —— 非全屏时常驻，全屏下默认收起、单击空白处唤出。
         ControlButtons(
-            visible = !isFullscreen || showControls,
+            visible = controlsVisible,
+            busy = busy,
             onRefresh = onRefresh,
             onShuffle = onShuffle
         )
+    }
+}
+
+/**
+ * 卡片里的诗句正文 —— 换一句时整体淡出淡入
+ *
+ * 单独拆出来是为了让 MainContent 保持在一屏能读完的长度。
+ */
+@Composable
+private fun PoemCardBody(
+    transition: Transition<PoemCardContent>,
+    lineBreakModeState: LineBreakMode,
+    poemStyle: TextStyle,
+    shiftPx: Int
+) {
+    transition.AnimatedContent(
+        transitionSpec = {
+            val enter = fadeIn(animationSpec = Motion.content) +
+                slideInVertically(
+                    animationSpec = Motion.contentOffset,
+                    initialOffsetY = { shiftPx }
+                )
+            val exit = fadeOut(animationSpec = Motion.content) +
+                slideOutVertically(
+                    animationSpec = Motion.contentOffset,
+                    targetOffsetY = { -shiftPx }
+                )
+            enter
+                .togetherWith(exit)
+                // 不裁切：诗句行数变了卡片高度要跟着过渡，
+                // 裁一刀会在过渡途中把字切掉半截
+                .using(SizeTransform(clip = false))
+        }
+    ) { target ->
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            PoemBody(
+                content = target.content,
+                mode = lineBreakModeState,
+                style = poemStyle
+            )
+
+            // 用留白而非分割线分隔诗句与出处 —— 现代做法，视觉更安静
+            Spacer(modifier = Modifier.height(28.dp))
+
+            Text(
+                text = sentenceTitleLabel(target.title),
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = LocalAppFontFamily.current,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = dynastyAuthorLabel(target.dynasty, target.author),
+                fontSize = 13.sp,
+                fontFamily = LocalAppFontFamily.current,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -382,17 +545,24 @@ private fun MainContent(
  *
  * 用占位式显隐（AnimatedVisibility）而不是覆盖层：
  * 全屏的意义就是看诗，浮层压住诗句是本末倒置。
+ *
+ * 动作进行中按钮置灰并换成进度圈 ——
+ * 没有反馈的话，用户只看到屏幕闪一下，分不清是换成功了还是没反应，
+ * 连点还会把动作排成队列。
  */
 @Composable
 private fun ControlButtons(
     visible: Boolean,
+    busy: BusyAction,
     onRefresh: () -> Unit,
     onShuffle: () -> Unit
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn() + slideInVertically { it / 2 },
-        exit = fadeOut() + slideOutVertically { it / 2 }
+        enter = fadeIn(animationSpec = Motion.controlEnter) +
+            slideInVertically(animationSpec = Motion.controlOffsetEnter) { it / 2 },
+        exit = fadeOut(animationSpec = Motion.controlExit) +
+            slideOutVertically(animationSpec = Motion.controlOffsetExit) { it / 2 }
     ) {
         Column {
             Spacer(modifier = Modifier.height(32.dp))
@@ -400,26 +570,51 @@ private fun ControlButtons(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = onShuffle,
+                    enabled = busy != BusyAction.Shuffle,
                     modifier = Modifier
                         .height(52.dp)
                         .widthIn(min = 120.dp),
                     shape = RoundedCornerShape(26.dp)
                 ) {
-                    Text(stringResource(R.string.shuffle_button))
+                    if (busy == BusyAction.Shuffle) {
+                        ButtonProgress(color = MaterialTheme.colorScheme.onPrimary)
+                    } else {
+                        Text(stringResource(R.string.shuffle_button))
+                    }
                 }
 
                 OutlinedButton(
                     onClick = onRefresh,
+                    enabled = busy != BusyAction.Refresh,
                     modifier = Modifier
                         .height(52.dp)
                         .widthIn(min = 100.dp),
                     shape = RoundedCornerShape(26.dp)
                 ) {
-                    Text(stringResource(R.string.refresh_button))
+                    if (busy == BusyAction.Refresh) {
+                        ButtonProgress(color = MaterialTheme.colorScheme.primary)
+                    } else {
+                        Text(stringResource(R.string.refresh_button))
+                    }
                 }
             }
         }
     }
+}
+
+/**
+ * 按钮里的进度圈
+ *
+ * 尺寸固定 20dp —— 按钮有 min 宽度兜底，换成进度圈后按钮不会变形，
+ * 也就不会出现「点下去按钮缩了一下」的跳动。
+ */
+@Composable
+private fun ButtonProgress(color: Color) {
+    CircularProgressIndicator(
+        modifier = Modifier.size(20.dp),
+        strokeWidth = 2.dp,
+        color = color
+    )
 }
 
 /**

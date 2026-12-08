@@ -5,6 +5,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontFamily
+import com.jizhi.core.model.FontFamilyName
 import com.jizhi.core.model.FontOption
 
 /**
@@ -32,9 +33,9 @@ fun rememberAppFontFamily(fontOption: FontOption?): FontFamily = remember(fontOp
                 .getOrDefault(FontFamily.Serif)
         } ?: FontFamily.Serif
 
-        fontOption.fontFamily == "sans-serif" -> FontFamily.SansSerif
-        fontOption.fontFamily == "monospace" -> FontFamily.Monospace
-        fontOption.fontFamily == "serif" -> FontFamily.Serif
+        fontOption.fontFamily == FontFamilyName.SANS_SERIF -> FontFamily.SansSerif
+        fontOption.fontFamily == FontFamilyName.MONOSPACE -> FontFamily.Monospace
+        fontOption.fontFamily == FontFamilyName.SERIF -> FontFamily.Serif
         else -> FontFamily.Default
     }
 }

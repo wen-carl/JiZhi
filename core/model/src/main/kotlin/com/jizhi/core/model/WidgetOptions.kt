@@ -6,20 +6,35 @@ package com.jizhi.core.model
 data class FontOption(
     val id: String,
     val fontFamily: String,
-    val isCustom: Boolean = false,
     val fontPath: String? = null
-)
+) {
+    /**
+     * 是否为自定义字体
+     *
+     * 由 id 判定，不另设标志位 —— 标志位与 id 前缀是两处真相，
+     * 两者一旦不一致，自定义字体会被当成系统字体渲染，字形悄悄回退。
+     */
+    val isCustom: Boolean get() = FontId.isCustom(id)
+}
 
 /**
  * 系统字体选项
  */
 object FontOptions {
     val systemFonts = listOf(
-        FontOption("default", "default"),
-        FontOption("sans_serif", "sans-serif"),
-        FontOption("serif", "serif"),
-        FontOption("monospace", "monospace")
+        FontOption(FontId.DEFAULT, FontFamilyName.DEFAULT),
+        FontOption(FontId.SANS_SERIF, FontFamilyName.SANS_SERIF),
+        FontOption(FontId.SERIF, FontFamilyName.SERIF),
+        FontOption(FontId.MONOSPACE, FontFamilyName.MONOSPACE)
     )
+
+    /**
+     * 默认字体选项（衬线）
+     *
+     * 解析失败、找不到选项时统一回落到它 —— 避免各处各写一份字面量，
+     * 改一处漏一处，字体就会静默回退成别的样子。
+     */
+    val default: FontOption = systemFonts.first { it.id == FontId.SERIF }
 }
 
 /**
@@ -31,32 +46,57 @@ data class BackgroundColorOption(
 
 /**
  * 常用颜色预设
+ *
+ * 色值只在这里定义一次 —— 显示名映射（app/ui/theme/ThemeLabels.kt）
+ * 按同一批常量反查，改色值不会出现「颜色换了、名字还是旧的」。
  */
 object WidgetColors {
+    // 背景色预设
+    const val TRANSPARENT = 0x00000000.toInt()
+    const val WHITE = 0xFFFFFFFF.toInt()
+    const val BLACK = 0xFF000000.toInt()
+    const val LIGHT_GRAY = 0xFFF5F5F5.toInt()
+    const val DARK_GRAY = 0xFF333333.toInt()
+    const val LIGHT_BLUE = 0xFFE3F2FD.toInt()
+    const val LIGHT_GREEN = 0xFFE8F5E9.toInt()
+    const val LIGHT_YELLOW = 0xFFFFFDE7.toInt()
+    const val LIGHT_PINK = 0xFFFCE4EC.toInt()
+    const val LIGHT_PURPLE = 0xFFF3E5F5.toInt()
+    const val SEMI_BLACK = 0x80000000.toInt()
+    const val SEMI_WHITE = 0x80FFFFFF.toInt()
+
+    // 文字色预设 —— 与背景色预设不是同一组色值，
+    // 但两者共用同一批显示名（浅灰、浅蓝、浅绿），故另起常量名以免混用
+    const val LIGHT_GRAY_TEXT = 0xFFE0E0E0.toInt()
+    const val LIGHT_BLUE_TEXT = 0xFFBBDEFB.toInt()
+    const val LIGHT_GREEN_TEXT = 0xFFC8E6C9.toInt()
+    const val LIGHT_RED = 0xFFFFCDD2.toInt()
+    const val GOLD = 0xFFFFD54F.toInt()
+
     val BACKGROUND_COLORS = listOf(
-        BackgroundColorOption(0x00000000.toInt()),
-        BackgroundColorOption(0xFFFFFFFF.toInt()),
-        BackgroundColorOption(0xFF000000.toInt()),
-        BackgroundColorOption(0xFFF5F5F5.toInt()),
-        BackgroundColorOption(0xFF333333.toInt()),
-        BackgroundColorOption(0xFFE3F2FD.toInt()),
-        BackgroundColorOption(0xFFE8F5E9.toInt()),
-        BackgroundColorOption(0xFFFFFDE7.toInt()),
-        BackgroundColorOption(0xFFFCE4EC.toInt()),
-        BackgroundColorOption(0xFFF3E5F5.toInt()),
-        BackgroundColorOption(0x80000000.toInt()),
-        BackgroundColorOption(0x80FFFFFF.toInt())
+        BackgroundColorOption(TRANSPARENT),
+        BackgroundColorOption(WHITE),
+        BackgroundColorOption(BLACK),
+        BackgroundColorOption(LIGHT_GRAY),
+        BackgroundColorOption(DARK_GRAY),
+        BackgroundColorOption(LIGHT_BLUE),
+        BackgroundColorOption(LIGHT_GREEN),
+        BackgroundColorOption(LIGHT_YELLOW),
+        BackgroundColorOption(LIGHT_PINK),
+        BackgroundColorOption(LIGHT_PURPLE),
+        BackgroundColorOption(SEMI_BLACK),
+        BackgroundColorOption(SEMI_WHITE)
     )
 
     val TEXT_COLORS = listOf(
-        BackgroundColorOption(0xFFFFFFFF.toInt()),
-        BackgroundColorOption(0xFF000000.toInt()),
-        BackgroundColorOption(0xFFE0E0E0.toInt()),
-        BackgroundColorOption(0xFF333333.toInt()),
-        BackgroundColorOption(0xFFFFCDD2.toInt()),
-        BackgroundColorOption(0xFFBBDEFB.toInt()),
-        BackgroundColorOption(0xFFC8E6C9.toInt()),
-        BackgroundColorOption(0xFFFFD54F.toInt())
+        BackgroundColorOption(WHITE),
+        BackgroundColorOption(BLACK),
+        BackgroundColorOption(LIGHT_GRAY_TEXT),
+        BackgroundColorOption(DARK_GRAY),
+        BackgroundColorOption(LIGHT_RED),
+        BackgroundColorOption(LIGHT_BLUE_TEXT),
+        BackgroundColorOption(LIGHT_GREEN_TEXT),
+        BackgroundColorOption(GOLD)
     )
 }
 
@@ -70,20 +110,47 @@ object WidgetColors {
  * （见 app/ui/theme/ThemeLabels.kt 的 updateIntervalLabel）。
  */
 object UpdateIntervalOptions {
-    val options = listOf(
-        0.25f,
-        0.5f,
-        1f,
-        2f,
-        3f,
-        6f,
-        8f,
-        24f,
-        NEVER
-    )
+    /** 15 分钟 */
+    const val FIFTEEN_MINUTES = 0.25f
+
+    /** 30 分钟 */
+    const val THIRTY_MINUTES = 0.5f
+
+    /** 1 小时 */
+    const val ONE_HOUR = 1f
+
+    /** 2 小时 */
+    const val TWO_HOURS = 2f
+
+    /** 3 小时 */
+    const val THREE_HOURS = 3f
+
+    /** 6 小时 */
+    const val SIX_HOURS = 6f
+
+    /** 8 小时 */
+    const val EIGHT_HOURS = 8f
+
+    /** 24 小时 */
+    const val ONE_DAY = 24f
 
     /** 「永不自动更新」的取值 */
     const val NEVER = -1f
+
+    /** 默认更新周期（小时） */
+    const val DEFAULT_HOURS = ONE_HOUR
+
+    val options = listOf(
+        FIFTEEN_MINUTES,
+        THIRTY_MINUTES,
+        ONE_HOUR,
+        TWO_HOURS,
+        THREE_HOURS,
+        SIX_HOURS,
+        EIGHT_HOURS,
+        ONE_DAY,
+        NEVER
+    )
 
     /**
      * 小时换算为 WorkManager 可用的分钟数
@@ -118,16 +185,31 @@ data class WidgetSentence(
  * （见 app/ui/theme/ThemeLabels.kt 的 keepCountLabel）。
  */
 object HistoryKeepCountOptions {
-    val options = listOf(
-        100,
-        200,
-        500,
-        1000,
-        0
-    )
+    /** 保留 100 条 */
+    const val HUNDRED = 100
+
+    /** 保留 200 条 */
+    const val TWO_HUNDRED = 200
+
+    /** 保留 500 条 */
+    const val FIVE_HUNDRED = 500
+
+    /** 保留 1000 条 */
+    const val ONE_THOUSAND = 1000
+
+    /** 0 表示永久保留 */
+    const val FOREVER = 0
 
     /** 默认保留条数 */
-    const val DEFAULT = 500
+    const val DEFAULT = FIVE_HUNDRED
+
+    val options = listOf(
+        HUNDRED,
+        TWO_HUNDRED,
+        FIVE_HUNDRED,
+        ONE_THOUSAND,
+        FOREVER
+    )
 
     /**
      * 实际应保留的条数
