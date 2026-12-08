@@ -34,9 +34,16 @@ data class SettingState(
     val showCustomColorDialog: Boolean = false,
     val showCustomTextColorDialog: Boolean = false,
     val showFontSheet: Boolean = false,
-    val showAddFontDialog: Boolean = false
+    val showAddFontDialog: Boolean = false,
+    /**
+     * 应用版本号
+     *
+     * 由 ViewModel 注入，界面不直读 [com.jizhi.BuildConfig] ——
+     * 版本号是构建时从 git tag 推导的，直读会让截图基线每发一版就失配。
+     */
+    val versionName: String = ""
 ) {
     companion object {
-        fun initial() = SettingState()
+        fun initial(versionName: String = "") = SettingState(versionName = versionName)
     }
 }

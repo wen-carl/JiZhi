@@ -53,7 +53,7 @@ class SettingScreenshotTest {
     fun 设置主页_亮色() {
         render {
             SettingContent(
-                state = SettingState.initial(),
+                state = SettingState.initial(versionName = "1.2.3"),
                 onIntent = {},
                 onNavigateToAbout = {}
             )
@@ -69,7 +69,7 @@ class SettingScreenshotTest {
     fun 设置主页_暗色() {
         render {
             SettingContent(
-                state = SettingState.initial(),
+                state = SettingState.initial(versionName = "1.2.3"),
                 onIntent = {},
                 onNavigateToAbout = {}
             )
@@ -178,7 +178,7 @@ class SettingScreenshotTest {
     private fun captureSettingPalette(palette: PaletteId, dark: Boolean) {
         render(themeConfig = paletteThemeConfig(palette, dark)) {
             SettingContent(
-                state = SettingState.initial().copy(themePalette = palette),
+                state = SettingState.initial(versionName = "1.2.3").copy(themePalette = palette),
                 onIntent = {},
                 onNavigateToAbout = {}
             )
@@ -204,7 +204,7 @@ class SettingScreenshotTest {
     private fun renderSettingHome() {
         render {
             SettingContent(
-                state = SettingState.initial(),
+                state = SettingState.initial(versionName = "1.2.3"),
                 onIntent = {},
                 onNavigateToAbout = {}
             )
