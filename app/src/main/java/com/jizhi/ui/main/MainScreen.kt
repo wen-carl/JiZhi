@@ -287,7 +287,10 @@ fun MainScreen(
                     )
             ) {
                 ControlButtons(
-                    visible = !isFullscreen || showControls,
+                    // 没有卡片时（加载态 / 错误态）不显示按钮组 ——
+                    // 卡片不存在，卡片高度无从测量，按钮组会被定位到屏幕正中，
+                    // 正好压在 loading 转圈或错误文案上
+                    visible = (!isFullscreen || showControls) && state.sentence != null,
                     busy = when {
                         state.isRefreshing -> BusyAction.Refresh
                         state.isShuffling -> BusyAction.Shuffle
@@ -423,11 +426,22 @@ private enum class BusyAction {
 }
 
 /**
- * 按钮组总高：内部间距 32dp + 按钮 52dp
- *
- * 占位块与按钮组必须等高，否则卡片会被按钮组的高度牵着走。
+ * 按钮组与卡片之间的间距
  */
-private val ControlButtonsHeight = 84.dp
+private val ControlButtonsSpacing = 32.dp
+
+/**
+ * 按钮本身的高度
+ */
+private val ControlButtonsButtonHeight = 52.dp
+
+/**
+ * 按钮组总高
+ *
+ * 按钮组另起一层贴在卡片下方，位置按这个高度算 ——
+ * 与组内实际高度必须一致，改了上面两项这里会跟着变。
+ */
+private val ControlButtonsHeight = ControlButtonsSpacing + ControlButtonsButtonHeight
 
 @Composable
 private fun MainContent(
@@ -601,14 +615,14 @@ private fun ControlButtons(
             slideOutVertically(animationSpec = Motion.controlOffsetExit) { it / 2 }
     ) {
         Column {
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(ControlButtonsSpacing))
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = onShuffle,
                     enabled = busy != BusyAction.Shuffle,
                     modifier = Modifier
-                        .height(52.dp)
+                        .height(ControlButtonsButtonHeight)
                         .widthIn(min = 120.dp),
                     shape = RoundedCornerShape(26.dp)
                 ) {
@@ -623,7 +637,7 @@ private fun ControlButtons(
                     onClick = onRefresh,
                     enabled = busy != BusyAction.Refresh,
                     modifier = Modifier
-                        .height(52.dp)
+                        .height(ControlButtonsButtonHeight)
                         .widthIn(min = 100.dp),
                     shape = RoundedCornerShape(26.dp)
                 ) {
