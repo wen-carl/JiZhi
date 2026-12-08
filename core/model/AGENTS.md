@@ -95,3 +95,5 @@ core/model/src/main/kotlin/com/jizhi/core/model/
 3. **禁止** 把词牌名硬编码在 Kotlin 文件里
 4. **禁止** 在本模块引用 `R.string` 或任何 app 层资源
 5. **禁止** 在本模块持有 Room 实体或网络 DTO 类型
+6. **禁止** 在任何 git 操作里添加 AI 署名（提交信息、PR 描述、评论中的
+   `Co-Authored-By: ...`、`Generated with [Claude Code]` 等共同作者或生成标记）

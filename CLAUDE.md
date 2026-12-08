@@ -42,3 +42,9 @@ This project is indexed by GitNexus as **JiZhi** (2545 symbols, 4513 relationshi
 | Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->
+
+## Git 操作
+
+- **禁止** 在任何 git 操作里添加 AI 署名。提交信息、PR 描述、Issue/PR 评论中都不得出现
+  `Co-Authored-By: Claude ... <noreply@anthropic.com>`、`Co-authored-by: ...`、
+  `Generated with [Claude Code]` 之类的共同作者标记或生成标记。提交信息只描述改动本身。

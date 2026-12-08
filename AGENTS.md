@@ -359,6 +359,9 @@ Debug 构建始终使用 AGP 默认 debug 签名。
 4. 单元测试通过后再提交
 5. 禁止提交构建/测试中间产物；若方案必须提交生成物（如 Roborazzi 基线 PNG），
    须在提交信息正文里说明其性质与理由
+6. **禁止**在任何 git 操作里添加 AI 署名。提交信息、PR 描述、Issue/PR 评论中都不得
+   出现 `Co-Authored-By: Claude ... <noreply@anthropic.com>`、`Co-authored-by: ...`、
+   `Generated with [Claude Code]` 之类的共同作者标记或生成标记。提交信息只描述改动本身。
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence

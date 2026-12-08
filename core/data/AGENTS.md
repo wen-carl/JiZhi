@@ -123,3 +123,5 @@ core/data/src/main/kotlin/com/jizhi/core/data/
 6. **禁止** 用 `as` / `as?` 做类型转换（改用 `getSystemService(Class)` 等安全写法）
 7. **禁止** 让实体或 DTO 类型越过本层边界
 8. **禁止** 在本层写面向用户的显示文案
+9. **禁止** 在任何 git 操作里添加 AI 署名（提交信息、PR 描述、评论中的
+   `Co-Authored-By: ...`、`Generated with [Claude Code]` 等共同作者或生成标记）
