@@ -165,6 +165,33 @@ class MainViewModelTest {
         assertFalse(vm.state.value.isShuffling)
     }
 
+    /**
+     * 换一句的「进行中」标记要能开也要能关
+     *
+     * 界面靠这个标记把按钮置灰、换上进度圈 ——
+     * 标记不打开，用户点了没反应，只会以为坏了；
+     * 标记不关，按钮就一直灰着。
+     */
+    @Test
+    fun `换一句进行中打开标记结束后关闭`() = runTest(testDispatcher) {
+        val repository = FakeSentenceRepository(
+            listOf(
+                fakeSentence(id = "a", content = "帘外五更风，消受晓寒时节。"),
+                fakeSentence(id = "b", content = "争教清夜负清光。")
+            )
+        )
+        val vm = viewModel(repository)
+
+        advanceUntilIdle()
+
+        vm.processIntent(MainIntent.Shuffle)
+        // 归约是同步的 —— 协程还没跑完，标记已经开了
+        assertTrue("换一句进行中应打开标记", vm.state.value.isShuffling)
+
+        advanceUntilIdle()
+        assertFalse("换一句结束后应关闭标记", vm.state.value.isShuffling)
+    }
+
     @Test
     fun `收藏切换后状态翻转且仓库被更新`() = runTest(testDispatcher) {
         val repository = FakeSentenceRepository(listOf(fakeSentence()))
