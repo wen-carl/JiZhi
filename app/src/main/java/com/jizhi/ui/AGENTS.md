@@ -110,9 +110,10 @@ fun processIntent(intent: MainIntent) {
 ### 动效
 - 时长与曲线一律取自 `theme/Motion.kt`，**禁止**在页面里内联参数 ——
   三个动效要走在同一条时间轴上，参数分散写必然漂移
-- 顶栏这类「占位高度会变」的容器用 `AnimatedVisibility` 折叠，**不要**用 `if` ——
-  `if` 让 Scaffold 的 `paddingValues.top` 瞬间归零，内容区骤然长高，
-  诗句卡片被硬顶上跳半个顶栏的高度
+- 顶栏这类「占位高度会变」的容器**不要占 Scaffold 的 `topBar` 槽位** ——
+  槽位高度就是 `AnimatedVisibility` 的布局高度，而它在退出动画期间不缩、
+  动画结束那帧才瞬间归零（见 `androidx.compose.animation` 的 `AnimatedVisibility.kt`），
+  内容区会被骤然拔高，顶着卡片一起跳
 - 顶栏会收起的页面要显式摘掉 Scaffold 的顶部 inset ——
   顶栏 slot 为空时 Scaffold 会把状态栏 inset 顶给内容区，
   而全屏时状态栏已经隐藏，那块 inset 仍把内容区顶下去约 140px，卡片会偏离屏幕中心
@@ -120,7 +121,8 @@ fun processIntent(intent: MainIntent) {
   拿整个 `Sentence` 当 key 的话，点一次收藏就会把整首诗重播一遍
 - **位置要由单一来源决定**：卡片锚在整屏正中，不放进「卡片 + 按钮组」这种
   会随兄弟节点高度变化的居中组里。`AnimatedVisibility` 在退出动画期间
-  布局高度不缩、动画结束那帧才瞬间归零（见 material3 `AnimatedVisibility.kt:770`），
+  布局高度不缩、动画结束那帧才瞬间归零（见 `androidx.compose.animation` 的
+  `AnimatedVisibility.kt`），
   凡是跟着它高度走的东西都会在那一帧被甩一下
 - 顶栏会收起的页面，顶栏别占 Scaffold 的 `topBar` 槽位 —— 槽位高度就是
   `AnimatedVisibility` 的布局高度，收起时内容区会被骤然拔高。
