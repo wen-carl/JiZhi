@@ -22,6 +22,8 @@ import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.prefs.WidgetPreferences
 import com.jizhi.core.data.remote.JinrishiciApiService
 import com.jizhi.core.data.remote.SentenceData
+import com.jizhi.core.data.remote.isSuccess
+import com.jizhi.core.data.remote.successData
 import com.jizhi.core.data.remote.toDomain
 import com.jizhi.core.data.repo.HistoryCleaner
 import com.jizhi.core.model.Sentence
@@ -109,7 +111,7 @@ class SentenceUpdateWorker @AssistedInject constructor(
 
             if (token.isEmpty()) {
                 val tokenResponse = apiService.getToken()
-                if (tokenResponse.status == "success") {
+                if (tokenResponse.isSuccess) {
                     token = tokenResponse.data
                     widgetCache.saveToken(token)
                 } else {
@@ -118,8 +120,8 @@ class SentenceUpdateWorker @AssistedInject constructor(
             }
 
             val response = apiService.getSentence(token)
-            val data = response.data
-            if (response.status == "success" && data != null) {
+            val data = response.successData
+            if (data != null) {
                 // 顺序有讲究：
                 // 先落库（小组件渲染时要能按 id 查到这一行），
                 // 再更新指针（裁剪时当前诗要靠它豁免），

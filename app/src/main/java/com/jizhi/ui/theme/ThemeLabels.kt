@@ -4,10 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.jizhi.R
 import com.jizhi.core.model.BackgroundColorOption
+import com.jizhi.core.model.FontId
 import com.jizhi.core.model.FontOption
+import com.jizhi.core.model.HistoryKeepCountOptions
 import com.jizhi.core.model.LineBreakMode
 import com.jizhi.core.model.PaletteId
 import com.jizhi.core.model.ThemeMode
+import com.jizhi.core.model.UpdateIntervalOptions
+import com.jizhi.core.model.WidgetColors
 import com.jizhi.ui.customtheme.ThemeSlot
 
 /**
@@ -72,13 +76,7 @@ fun ThemeSlot.description(): String = when (this) {
  * 自定义字体的名字是文件名，无需本地化。
  */
 @Composable
-fun FontOption.label(): String = when (id) {
-    "default" -> stringResource(R.string.font_default)
-    "sans_serif" -> stringResource(R.string.font_sans_serif)
-    "serif" -> stringResource(R.string.font_serif)
-    "monospace" -> stringResource(R.string.font_monospace)
-    else -> stringResource(R.string.font_custom)
-}
+fun FontOption.label(): String = id.toFontLabel()
 
 /**
  * 颜色显示名
@@ -87,25 +85,25 @@ fun FontOption.label(): String = when (id) {
  */
 @Composable
 fun BackgroundColorOption.label(): String = when (color) {
-    0x00000000.toInt() -> stringResource(R.string.color_transparent)
-    0xFFFFFFFF.toInt() -> stringResource(R.string.color_white)
-    0xFF000000.toInt() -> stringResource(R.string.color_black)
-    0xFFF5F5F5.toInt() -> stringResource(R.string.color_light_gray)
-    0xFF333333.toInt() -> stringResource(R.string.color_dark_gray)
-    0xFFE3F2FD.toInt() -> stringResource(R.string.color_light_blue)
-    0xFFE8F5E9.toInt() -> stringResource(R.string.color_light_green)
-    0xFFFFFDE7.toInt() -> stringResource(R.string.color_light_yellow)
-    0xFFFCE4EC.toInt() -> stringResource(R.string.color_light_pink)
-    0xFFF3E5F5.toInt() -> stringResource(R.string.color_light_purple)
-    0x80000000.toInt() -> stringResource(R.string.color_semi_black)
-    0x80FFFFFF.toInt() -> stringResource(R.string.color_semi_white)
-    0xFFFFCDD2.toInt() -> stringResource(R.string.color_light_red)
-    0xFFFFD54F.toInt() -> stringResource(R.string.color_gold)
+    WidgetColors.TRANSPARENT -> stringResource(R.string.color_transparent)
+    WidgetColors.WHITE -> stringResource(R.string.color_white)
+    WidgetColors.BLACK -> stringResource(R.string.color_black)
+    WidgetColors.LIGHT_GRAY -> stringResource(R.string.color_light_gray)
+    WidgetColors.DARK_GRAY -> stringResource(R.string.color_dark_gray)
+    WidgetColors.LIGHT_BLUE -> stringResource(R.string.color_light_blue)
+    WidgetColors.LIGHT_GREEN -> stringResource(R.string.color_light_green)
+    WidgetColors.LIGHT_YELLOW -> stringResource(R.string.color_light_yellow)
+    WidgetColors.LIGHT_PINK -> stringResource(R.string.color_light_pink)
+    WidgetColors.LIGHT_PURPLE -> stringResource(R.string.color_light_purple)
+    WidgetColors.SEMI_BLACK -> stringResource(R.string.color_semi_black)
+    WidgetColors.SEMI_WHITE -> stringResource(R.string.color_semi_white)
+    WidgetColors.LIGHT_RED -> stringResource(R.string.color_light_red)
+    WidgetColors.GOLD -> stringResource(R.string.color_gold)
     // 文字色预设与背景色预设不是同一组色值 —— 下面三个只出现在文字色里，
     // 漏掉就会 fallthrough 到「自定义颜色」，把内置预设说成自定义
-    0xFFE0E0E0.toInt() -> stringResource(R.string.color_light_gray)
-    0xFFBBDEFB.toInt() -> stringResource(R.string.color_light_blue)
-    0xFFC8E6C9.toInt() -> stringResource(R.string.color_light_green)
+    WidgetColors.LIGHT_GRAY_TEXT -> stringResource(R.string.color_light_gray)
+    WidgetColors.LIGHT_BLUE_TEXT -> stringResource(R.string.color_light_blue)
+    WidgetColors.LIGHT_GREEN_TEXT -> stringResource(R.string.color_light_green)
     else -> stringResource(R.string.custom_color)
 }
 
@@ -114,15 +112,15 @@ fun BackgroundColorOption.label(): String = when (color) {
  */
 @Composable
 fun updateIntervalLabel(hours: Float): String = when (hours) {
-    0.25f -> stringResource(R.string.interval_15_min)
-    0.5f -> stringResource(R.string.interval_30_min)
-    1f -> stringResource(R.string.interval_1_hour)
-    2f -> stringResource(R.string.interval_2_hours)
-    3f -> stringResource(R.string.interval_3_hours)
-    6f -> stringResource(R.string.interval_6_hours)
-    8f -> stringResource(R.string.interval_8_hours)
-    24f -> stringResource(R.string.interval_1_day)
-    -1f -> stringResource(R.string.interval_never)
+    UpdateIntervalOptions.FIFTEEN_MINUTES -> stringResource(R.string.interval_15_min)
+    UpdateIntervalOptions.THIRTY_MINUTES -> stringResource(R.string.interval_30_min)
+    UpdateIntervalOptions.ONE_HOUR -> stringResource(R.string.interval_1_hour)
+    UpdateIntervalOptions.TWO_HOURS -> stringResource(R.string.interval_2_hours)
+    UpdateIntervalOptions.THREE_HOURS -> stringResource(R.string.interval_3_hours)
+    UpdateIntervalOptions.SIX_HOURS -> stringResource(R.string.interval_6_hours)
+    UpdateIntervalOptions.EIGHT_HOURS -> stringResource(R.string.interval_8_hours)
+    UpdateIntervalOptions.ONE_DAY -> stringResource(R.string.interval_1_day)
+    UpdateIntervalOptions.NEVER -> stringResource(R.string.interval_never)
     else -> stringResource(R.string.interval_1_hour)
 }
 
@@ -131,24 +129,24 @@ fun updateIntervalLabel(hours: Float): String = when (hours) {
  */
 @Composable
 fun keepCountLabel(count: Int): String = when (count) {
-    100 -> stringResource(R.string.keep_count_100)
-    200 -> stringResource(R.string.keep_count_200)
-    500 -> stringResource(R.string.keep_count_500)
-    1000 -> stringResource(R.string.keep_count_1000)
-    0 -> stringResource(R.string.keep_count_forever)
+    HistoryKeepCountOptions.HUNDRED -> stringResource(R.string.keep_count_100)
+    HistoryKeepCountOptions.TWO_HUNDRED -> stringResource(R.string.keep_count_200)
+    HistoryKeepCountOptions.FIVE_HUNDRED -> stringResource(R.string.keep_count_500)
+    HistoryKeepCountOptions.ONE_THOUSAND -> stringResource(R.string.keep_count_1000)
+    HistoryKeepCountOptions.FOREVER -> stringResource(R.string.keep_count_forever)
     else -> stringResource(R.string.keep_count_500)
 }
 
 /**
  * 字体 id 的显示名
  *
- * 自定义字体的 id 是 "custom_N"，显示为文件名或「自定义字体」。
+ * 自定义字体的 id 前缀是 [FontId.CUSTOM_PREFIX]，显示为文件名或「自定义字体」。
  */
 @Composable
 fun String.toFontLabel(): String = when (this) {
-    "default" -> stringResource(R.string.font_default)
-    "sans_serif" -> stringResource(R.string.font_sans_serif)
-    "serif" -> stringResource(R.string.font_serif)
-    "monospace" -> stringResource(R.string.font_monospace)
+    FontId.DEFAULT -> stringResource(R.string.font_default)
+    FontId.SANS_SERIF -> stringResource(R.string.font_sans_serif)
+    FontId.SERIF -> stringResource(R.string.font_serif)
+    FontId.MONOSPACE -> stringResource(R.string.font_monospace)
     else -> stringResource(R.string.font_custom)
 }

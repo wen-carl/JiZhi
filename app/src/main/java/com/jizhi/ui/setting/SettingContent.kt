@@ -88,7 +88,7 @@ fun SettingContent(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+        contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm)
     ) {
         item { SectionHeader(stringResource(R.string.setting_category_appearance)) }
         item { AppearanceGroup(state = state, onIntent = onIntent) }
@@ -333,7 +333,7 @@ private fun LineBreakRadioGroup(selectedValue: Int, onIntent: (SettingIntent) ->
                         role = Role.RadioButton,
                         onClick = { onIntent(SettingIntent.UpdateLineBreakMode(mode.value)) }
                     )
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RadioButton(selected = selectedValue == mode.value, onClick = null)

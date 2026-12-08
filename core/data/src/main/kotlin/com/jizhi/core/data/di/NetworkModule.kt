@@ -36,6 +36,12 @@ annotation class GitHubRetrofit
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
+    /** 今日诗词 API 的超时时间（秒） */
+    private const val POETRY_TIMEOUT_SECONDS = 30L
+
+    /** GitHub API 的超时时间（秒）—— 检查更新只拉一个小 JSON，不必久等 */
+    private const val GITHUB_TIMEOUT_SECONDS = 10L
+
     /**
      * 序列化配置
      *
@@ -65,9 +71,9 @@ object NetworkModule {
 
         return OkHttpClient.Builder()
             .addInterceptor(loggingInterceptor)
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(POETRY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(POETRY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .writeTimeout(POETRY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
     }
 
@@ -106,8 +112,8 @@ object NetworkModule {
     @GitHubRetrofit
     fun provideGitHubRetrofit(): Retrofit {
         val client = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
+            .connectTimeout(GITHUB_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(GITHUB_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
 
         return Retrofit.Builder()

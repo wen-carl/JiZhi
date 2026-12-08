@@ -8,6 +8,8 @@ import com.jizhi.core.data.di.IoDispatcher
 import com.jizhi.core.data.prefs.DataStoreManager
 import com.jizhi.core.data.prefs.WidgetCache
 import com.jizhi.core.data.remote.JinrishiciApiService
+import com.jizhi.core.data.remote.isSuccess
+import com.jizhi.core.data.remote.successData
 import com.jizhi.core.data.remote.toDomain
 import com.jizhi.core.model.Sentence
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -56,12 +58,12 @@ class DefaultSentenceRepository @Inject constructor(
             val token = getOrCreateToken()
             val response = apiService.getSentence(token)
 
-            if (response.status == "success" && response.data != null) {
+            val data = response.successData
+            if (data != null) {
                 // 保存到数据库。
                 // insert 是 REPLACE 语义，会删旧行再插新行 ——
                 // 必须先取出旧行，把收藏标记与原 createdAt 带过来，
                 // 否则每次拉取今日句都会抹掉用户的收藏。
-                val data = response.data!!
                 val sentence = data.toDomain()
                 val existing = sentenceDao.getSentenceById(data.id)
                 val createdAt = existing?.createdAt ?: System.currentTimeMillis()
@@ -95,7 +97,7 @@ class DefaultSentenceRepository @Inject constructor(
         token.ifEmpty {
             try {
                 val response = apiService.getToken()
-                if (response.status == "success") {
+                if (response.isSuccess) {
                     token = response.data
                     DataStoreManager.saveToken(context, token)
                     token

@@ -1,11 +1,15 @@
 package com.jizhi.testing
 
+import com.jizhi.core.data.prefs.DEFAULT_WIDGET_TEXT_SIZE
 import com.jizhi.core.data.prefs.WidgetPreferences
 import com.jizhi.core.data.prefs.WidgetSnapshot
+import com.jizhi.core.model.FontId
 import com.jizhi.core.model.FontOption
 import com.jizhi.core.model.FontOptions
 import com.jizhi.core.model.HistoryKeepCountOptions
 import com.jizhi.core.model.LineBreakMode
+import com.jizhi.core.model.UpdateIntervalOptions
+import com.jizhi.core.model.WidgetColors
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -23,12 +27,12 @@ import kotlinx.coroutines.flow.map
 class FakeWidgetPreferences : WidgetPreferences {
 
     private val lineBreakMode = MutableStateFlow(LineBreakMode.DEFAULT)
-    private val backgroundColor = MutableStateFlow(0)
-    private val textColor = MutableStateFlow(-1)
-    private val textSize = MutableStateFlow(16)
-    private val selectedFontId = MutableStateFlow("serif")
+    private val backgroundColor = MutableStateFlow(WidgetColors.TRANSPARENT)
+    private val textColor = MutableStateFlow(WidgetColors.WHITE)
+    private val textSize = MutableStateFlow(DEFAULT_WIDGET_TEXT_SIZE)
+    private val selectedFontId = MutableStateFlow(FontId.SERIF)
     private val customFontPaths = MutableStateFlow<List<String>>(emptyList())
-    private val updateIntervalHours = MutableStateFlow(1f)
+    private val updateIntervalHours = MutableStateFlow(UpdateIntervalOptions.DEFAULT_HOURS)
     private val historyKeepCount = MutableStateFlow(HistoryKeepCountOptions.DEFAULT)
 
     // ==================== 快照 ====================
@@ -91,11 +95,11 @@ class FakeWidgetPreferences : WidgetPreferences {
     }
 
     override suspend fun getSelectedFontOption(): FontOption =
-        getOptionById(selectedFontId.value) ?: FontOption("serif", "serif")
+        getOptionById(selectedFontId.value) ?: FontOptions.default
 
     override fun getSelectedFontOptionFlow(): Flow<FontOption> =
         selectedFontId.map { id ->
-            getAllOptionsSync().find { it.id == id } ?: FontOption("serif", "serif")
+            getAllOptionsSync().find { it.id == id } ?: FontOptions.default
         }
 
     override suspend fun getCustomFontPaths(): List<String> = customFontPaths.value
@@ -116,9 +120,8 @@ class FakeWidgetPreferences : WidgetPreferences {
     private fun getAllOptionsSync(): List<FontOption> {
         val custom = customFontPaths.value.mapIndexed { index, path ->
             FontOption(
-                id = "custom_$index",
+                id = FontId.custom(index),
                 fontFamily = path,
-                isCustom = true,
                 fontPath = path
             )
         }
