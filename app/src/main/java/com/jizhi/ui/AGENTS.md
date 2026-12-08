@@ -118,6 +118,13 @@ fun processIntent(intent: MainIntent) {
   而全屏时状态栏已经隐藏，那块 inset 仍把内容区顶下去约 140px，卡片会偏离屏幕中心
 - 诗句内容切换的 key 只收影响渲染的字段（`PoemCardContent`）——
   拿整个 `Sentence` 当 key 的话，点一次收藏就会把整首诗重播一遍
+- **位置要由单一来源决定**：卡片锚在整屏正中，不放进「卡片 + 按钮组」这种
+  会随兄弟节点高度变化的居中组里。`AnimatedVisibility` 在退出动画期间
+  布局高度不缩、动画结束那帧才瞬间归零（见 material3 `AnimatedVisibility.kt:770`），
+  凡是跟着它高度走的东西都会在那一帧被甩一下
+- 顶栏会收起的页面，顶栏别占 Scaffold 的 `topBar` 槽位 —— 槽位高度就是
+  `AnimatedVisibility` 的布局高度，收起时内容区会被骤然拔高。
+  改成内容区浮层，收起只影响它自己
 - 共享元素的落点必须在过渡开始时就存在 ——
   详情页的数据来自 Room 查询，要靠 `SentenceHandoff` 把诗提前交接过去
 - 共享元素的 key 必须带上**来源**（`HeroSource`）——

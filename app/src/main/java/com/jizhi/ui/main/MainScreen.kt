@@ -22,6 +22,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,7 +63,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,6 +74,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -124,10 +129,12 @@ fun MainScreen(
 
     val view = LocalView.current
     val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+
+    // 卡片实测高度 —— 按钮组要贴在它下方
+    var cardHeight by remember { mutableIntStateOf(0) }
 
     // 全屏时把内容外边距放大：卡片四周留白更宽，画面更安静。
-    // 这个变化必须与顶栏折叠、按钮收起走同一条时间轴（见 Motion.layoutDp），
-    // 否则三者各自动一下，反而更乱。
     val contentPadding by animateDpAsState(
         targetValue = if (isFullscreen) 40.dp else 24.dp,
         animationSpec = Motion.layoutDp,
@@ -173,26 +180,129 @@ fun MainScreen(
     }
 
     Scaffold(
-        // 摘掉顶部 inset，只保留横向与底部。
+        // 只保留横向 inset：内容整屏居中，横向避开刘海与侧边导航栏。
         //
-        // Scaffold 在顶栏 slot 为空时会把顶部 inset 顶给内容区
-        // （见 material3 Scaffold.kt:261）—— 全屏时状态栏已经隐藏，
-        // 这块 inset 却还在，内容区被顶下去约 140px，
-        // 诗句卡片因此偏离屏幕中心。顶栏在时这块 inset 由 TopAppBar 自己吃，
-        // 顶栏收起时就不该再留。
+        // 竖向的 inset 全部自己管 —— 系统栏收起那一刻 inset 会突变，
+        // 直接用会让内容区骤然变高、卡片被硬拽一下。
         contentWindowInsets = WindowInsets.systemBars
             .union(WindowInsets.displayCutout)
-            .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-        topBar = {
-            // 全屏时整条顶栏收起，标题与三个图标按钮都不占位。
+            .only(WindowInsetsSides.Horizontal),
+        // 顶栏不占 Scaffold 的 topBar 槽位 ——
+        //
+        // 槽位高度就是 AnimatedVisibility 的布局高度，而它在退出动画期间
+        // **根本不缩**（见 material3 AnimatedVisibility.kt:770）：一直是内容全高，
+        // 直到动画结束那一帧才瞬间归零。内容区被骤然拔高，
+        // 诗句卡片硬顶上跳一百多像素 —— 这就是「进全屏时卡片先向上抖一下」的来源。
+        //
+        // 改成浮层后，顶栏收起只影响它自己，内容区纹丝不动。
+        topBar = {}
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                // 双击空白处全屏 / 退出全屏。
+                // 手势挂在整块内容区上，诗句卡片与按钮各自消费自己的点击，
+                // 因此双击卡片仍然是「进详情」，只有双击空白才是「全屏」。
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = {
+                            // 全屏时单击空白处唤出/收起控制层；
+                            // 非全屏时按钮行本来就常驻，不需要这个手势
+                            if (isFullscreen) {
+                                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                showControls = !showControls
+                            }
+                        },
+                        onDoubleTap = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            isFullscreen = !isFullscreen
+                            if (!isFullscreen) {
+                                showControls = false
+                            }
+                        }
+                    )
+                },
+        ) {
+            // 卡片：锚在**整屏正中**，与顶栏、按钮组、系统栏全都无关。
             //
-            // 用 AnimatedVisibility 而不是 if —— 这是修掉「诗句卡片硬跳」的关键：
-            // if 会让 Scaffold 的 paddingValues.top 瞬间从顶栏高归零，
-            // 内容区骤然长高、诗句卡片被硬顶上跳半个顶栏的高度；
-            // 而 AnimatedVisibility 会让顶栏高度逐帧收缩，
-            // paddingValues 跟着逐帧变化，卡片的位移才是连续的。
+            // 此前卡片是「卡片 + 按钮组」这个居中组的一员，位置由三样各自
+            // 跳变的东西决定：顶栏高度、按钮组高度、窗口 inset。
+            // 而 AnimatedVisibility 在退出动画结束那一帧才把布局高度归零
+            // （见 material3 AnimatedVisibility.kt:770）—— 两样东西在不同时刻跳变，
+            // 卡片就被先顶上去、再被拉回来。
+            //
+            // 现在卡片的位置只有一个来源：整屏正中。全屏切换时外框退场，
+            // 诗一动不动。
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(contentPadding),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                when {
+                    state.isLoading -> {
+                        LoadingContent()
+                    }
+
+                    // 只有「一屏空空如也」才摆错误页 ——
+                    // 刷新失败时屏幕上还有旧诗，整页换成错误页等于把内容也丢了。
+                    // 有诗时失败由 ViewModel 发 Toast 提示。
+                    state.error != null && state.sentence == null -> {
+                        ErrorContent(
+                            message = state.error!!,
+                            onRetry = { viewModel.processIntent(MainIntent.Refresh) }
+                        )
+                    }
+
+                    state.sentence != null -> {
+                        MainContent(
+                            state = state,
+                            heroScope = heroScope,
+                            onCardHeightChange = { cardHeight = it },
+                            onSentenceClick = {
+                                // 交接给详情页 —— 共享元素动画的落点必须在过渡开始时就存在
+                                state.sentence?.let { handoff?.handoff(it, HeroSource.Home) }
+                                viewModel.processIntent(
+                                    MainIntent.NavigateToDetail(
+                                        state.sentence!!.id
+                                    )
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            // 按钮组：另起一层贴在卡片下方 ——
+            // 它的收起与卡片的位置彻底解耦，按钮消失不会再牵动诗句卡片。
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    // 按钮组的顶部 = 卡片底部 + 组内间距 32dp，
+                    // 那 32dp 已在按钮组内部，这里只补两个半高
+                    .offset(
+                        y = (cardHeight / density.density / 2f).dp +
+                            ControlButtonsHeight / 2
+                    )
+            ) {
+                ControlButtons(
+                    visible = !isFullscreen || showControls,
+                    busy = when {
+                        state.isRefreshing -> BusyAction.Refresh
+                        state.isShuffling -> BusyAction.Shuffle
+                        else -> BusyAction.None
+                    },
+                    onRefresh = { viewModel.processIntent(MainIntent.Refresh) },
+                    onShuffle = { viewModel.processIntent(MainIntent.Shuffle) }
+                )
+            }
+
+            // 顶栏浮层：收起时向上滑出并淡出。
+            // 放在内容之后绘制，才盖得住卡片。
             AnimatedVisibility(
                 visible = !isFullscreen,
+                modifier = Modifier.align(Alignment.TopCenter),
                 enter = expandVertically(animationSpec = Motion.layoutSize) +
                     fadeIn(animationSpec = Motion.layout),
                 exit = shrinkVertically(animationSpec = Motion.layoutSize) +
@@ -271,78 +381,6 @@ fun MainScreen(
                 )
             }
         }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(contentPadding)
-                // 双击空白处全屏 / 退出全屏。
-                // 手势挂在整块内容区上，诗句卡片与按钮各自消费自己的点击，
-                // 因此双击卡片仍然是「进详情」，只有双击空白才是「全屏」。
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = {
-                            // 全屏时单击空白处唤出/收起控制层；
-                            // 非全屏时按钮行本来就常驻，不需要这个手势
-                            if (isFullscreen) {
-                                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                showControls = !showControls
-                            }
-                        },
-                        onDoubleTap = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            isFullscreen = !isFullscreen
-                            if (!isFullscreen) {
-                                showControls = false
-                            }
-                        }
-                    )
-                },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            when {
-                state.isLoading -> {
-                    LoadingContent()
-                }
-
-                // 只有「一屏空空如也」才摆错误页 ——
-                // 刷新失败时屏幕上还有旧诗，整页换成错误页等于把内容也丢了。
-                // 有诗时失败由 ViewModel 发 Toast 提示。
-                state.error != null && state.sentence == null -> {
-                    ErrorContent(
-                        message = state.error!!,
-                        onRetry = { viewModel.processIntent(MainIntent.Refresh) }
-                    )
-                }
-
-                state.sentence != null -> {
-                    MainContent(
-                        state = state,
-                        // 全屏时按钮默认收起，单击空白处才唤出
-                        controlsVisible = !isFullscreen || showControls,
-                        busy = when {
-                            state.isRefreshing -> BusyAction.Refresh
-                            state.isShuffling -> BusyAction.Shuffle
-                            else -> BusyAction.None
-                        },
-                        heroScope = heroScope,
-                        onRefresh = { viewModel.processIntent(MainIntent.Refresh) },
-                        onShuffle = { viewModel.processIntent(MainIntent.Shuffle) },
-                        onSentenceClick = {
-                            // 交接给详情页 —— 共享元素动画的落点必须在过渡开始时就存在
-                            state.sentence?.let { handoff?.handoff(it, HeroSource.Home) }
-                            viewModel.processIntent(
-                                MainIntent.NavigateToDetail(
-                                    state.sentence!!.id
-                                )
-                            )
-                        }
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -384,14 +422,18 @@ private enum class BusyAction {
     Shuffle
 }
 
+/**
+ * 按钮组总高：内部间距 32dp + 按钮 52dp
+ *
+ * 占位块与按钮组必须等高，否则卡片会被按钮组的高度牵着走。
+ */
+private val ControlButtonsHeight = 84.dp
+
 @Composable
 private fun MainContent(
     state: MainState,
-    controlsVisible: Boolean,
-    busy: BusyAction,
     heroScope: HeroScope?,
-    onRefresh: () -> Unit,
-    onShuffle: () -> Unit,
+    onCardHeightChange: (Int) -> Unit,
     onSentenceClick: () -> Unit
 ) {
     // 没有诗就没有卡片可画 —— 调用方已判过非空，这里只是不把断言写进类型里
@@ -437,6 +479,8 @@ private fun MainContent(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
+                // 量卡片本身 —— 外层那个 Column 还带着内容外边距，量到的是它
+                .onSizeChanged { onCardHeightChange(it.height) }
                 .clickable(enabled = !isSwitching, onClick = onSentenceClick)
                 .then(heroBoundsModifier),
             shape = RoundedCornerShape(20.dp),
@@ -466,14 +510,6 @@ private fun MainContent(
                 )
             }
         }
-
-        // 换一句 / 刷新 —— 非全屏时常驻，全屏下默认收起、单击空白处唤出。
-        ControlButtons(
-            visible = controlsVisible,
-            busy = busy,
-            onRefresh = onRefresh,
-            onShuffle = onShuffle
-        )
     }
 }
 
