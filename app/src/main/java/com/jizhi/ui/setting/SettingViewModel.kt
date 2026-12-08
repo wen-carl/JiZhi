@@ -4,11 +4,13 @@ import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jizhi.BuildConfig
 import com.jizhi.LocaleManager
 import com.jizhi.core.data.prefs.WidgetPreferences
 import com.jizhi.core.data.repo.HistoryCleaner
 import com.jizhi.core.model.PaletteId
 import com.jizhi.core.model.ThemeMode
+import com.jizhi.ui.about.VersionInfo
 import com.jizhi.ui.theme.ThemeManager
 import com.jizhi.widget.glance.SentenceGlanceWidget
 import com.jizhi.worker.SentenceUpdateWorker
@@ -31,7 +33,11 @@ class SettingViewModel @Inject constructor(
     private val historyCleaner: HistoryCleaner
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(SettingState.initial())
+    private val _state = MutableStateFlow(
+        SettingState.initial(
+            versionName = VersionInfo.displayVersion(BuildConfig.VERSION_NAME)
+        )
+    )
     val state: StateFlow<SettingState> = _state.asStateFlow()
 
     private val _sideEffect = MutableSharedFlow<SettingSideEffect>()

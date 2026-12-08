@@ -37,6 +37,11 @@
   现在卡片独立锚在整屏正中，顶栏改为内容区浮层、按钮组另起一层贴在卡片下方，
   三者彻底解耦：全屏切换时诗一动不动，只剩外框退场。
   真机逐帧核对：进出全屏卡片始终在 893..1531（中心 1212），分毫不差
+- **修复设置页截图基线随版本号失配**：设置页「关于 JiZhi」那一行直读
+  `BuildConfig.VERSION_NAME`，而版本号是构建时从 git tag 推导的 ——
+  每发一版版本号一升，这两张基线必然失配，`verifyRoborazziDebug` 门禁变红。
+  改为由 ViewModel 注入 `SettingState.versionName`（与 `AboutState` 的写法对齐），
+  界面不再直读 `BuildConfig`；截图测试注入固定版本号，基线从此与构建版本无关
 - **字面量收口到唯一来源**：字体 id 与系统字族名原先散在 7 个文件、3 套互不引用的
   `when` 里，现集中到 `core:model` 的 `FontId` / `FontFamilyName`；
   接口成功判断改走 `isSuccess` / `successData`；色值、更新周期、保留条数、

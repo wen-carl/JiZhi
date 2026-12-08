@@ -99,6 +99,13 @@ fun processIntent(intent: MainIntent) {
   加载**不得**挂在 Screen 的 `LaunchedEffect` 上 —— 组合会随导航销毁重建，
   从详情页或设置页返回时 effect 重跑，诗词会被换掉、页面还会闪一下 loading
 
+### 界面不直读 BuildConfig
+- 版本号、构建日期这类**构建期常量**由 ViewModel 注入 state，界面只读 state
+  （`SettingState.versionName` / `AboutState.versionName`），
+  **禁止**在 Composable 里读 `BuildConfig`
+- 原因：版本号由构建时从 git tag 推导，每发一版就变。
+  界面直读的话，视觉回归基线里会烙进当次构建的版本号，每发一版必红一次
+
 ### 主题系统
 - `ThemeConfig` = 亮暗模式 + 配色标识 + 四个自定义种子色
 - 配色解析在 `Theme.kt` 的 `resolveColorScheme`：跟随壁纸（Android 12+）→ Material You；
