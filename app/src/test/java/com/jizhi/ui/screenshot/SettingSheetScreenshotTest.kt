@@ -111,7 +111,7 @@ class SettingSheetScreenshotTest {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     SettingSheets(
-                        state = SettingState.initial().copy(showThemePaletteSheet = true),
+                        state = SettingState.initial(versionName = "1.2.3").copy(showThemePaletteSheet = true),
                         onIntent = {},
                         onNavigateToCustomTheme = {}
                     )
@@ -135,7 +135,7 @@ class SettingSheetScreenshotTest {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     ColorAndFontSheets(
-                        state = SettingState.initial().copy(
+                        state = SettingState.initial(versionName = "1.2.3").copy(
                             showFontSheet = true,
                             selectedFontId = DEFAULT_FONT_ID,
                             fontOptions = FontOptions.systemFonts

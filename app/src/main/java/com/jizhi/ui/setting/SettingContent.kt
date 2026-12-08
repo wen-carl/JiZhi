@@ -46,7 +46,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.jizhi.BuildConfig
 import com.jizhi.LanguageConstants
 import com.jizhi.R
 import com.jizhi.core.model.BackgroundColorOption
@@ -54,7 +53,6 @@ import com.jizhi.core.model.LineBreakMode
 import com.jizhi.core.model.PaletteId
 import com.jizhi.core.model.PresetPalettes
 import com.jizhi.core.model.ThemeMode
-import com.jizhi.ui.about.VersionInfo
 import com.jizhi.ui.components.AppCard
 import com.jizhi.ui.components.GroupDivider
 import com.jizhi.ui.components.SectionHeader
@@ -100,7 +98,12 @@ fun SettingContent(
         item { DataGroup(state = state, onIntent = onIntent) }
 
         item { SectionHeader(stringResource(R.string.setting_category_about)) }
-        item { AboutGroup(onNavigateToAbout = onNavigateToAbout) }
+        item {
+            AboutGroup(
+                versionName = state.versionName,
+                onNavigateToAbout = onNavigateToAbout
+            )
+        }
     }
 }
 
@@ -233,7 +236,7 @@ private fun DataGroup(state: SettingState, onIntent: (SettingIntent) -> Unit) {
 
 /** 关于：唯一会换页的行 */
 @Composable
-private fun AboutGroup(onNavigateToAbout: () -> Unit) {
+private fun AboutGroup(versionName: String, onNavigateToAbout: () -> Unit) {
     AppCard {
         SettingRow(
             title = stringResource(R.string.about_app_title),
@@ -243,7 +246,7 @@ private fun AboutGroup(onNavigateToAbout: () -> Unit) {
                     Text(
                         text = stringResource(
                             R.string.setting_category_about_status,
-                            VersionInfo.displayVersion(BuildConfig.VERSION_NAME)
+                            versionName
                         ),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
