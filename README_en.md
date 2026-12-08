@@ -21,6 +21,8 @@ JiZhi (几枝) is an elegant Android poetry app that delivers a classic Chinese 
 - **Poem Details**: Show the full poem, author, dynasty, recommendation reason and tags
 - **Translation**: Provide modern Chinese translations
 - **Favorites**: One-tap favorite; favorited items are never removed by history trimming
+- **Immersive Full Screen**: Double-tap the blank area to enter full screen — the top bar and buttons retract and the poem lands dead center; double-tap again to leave
+- **Smooth Transitions**: The old line fades out while the new one fades in, and tapping a poem card flies it into the detail page's title area before the full poem unfolds
 
 ### Smart Detection
 - **Ci Detection**: Intelligently detect the poetic form (Poem vs. Ci 词牌) and switch layout styles
@@ -116,7 +118,7 @@ JiZhi/
 │   │   ├── components/           Shared widgets (card / section header / divider / setting row / selection sheet)
 │   │   ├── text/                 Poem typesetting (line breaking by measured width)
 │   │   ├── navigation/           Compose Navigation
-│   │   └── theme/                Theme, color scheme mapping, fonts, localized labels, spacing and shape tokens
+│   │   └── theme/                Theme, color scheme mapping, fonts, localized labels, spacing, shape and motion tokens
 │   ├── widget/glance/            Glance home-screen widget
 │   ├── worker/                   WorkManager background update
 │   ├── src/sharedTest/           Fakes shared by unit and instrumented tests
@@ -258,6 +260,17 @@ dependency, regenerate the metadata — otherwise the build fails with
 
 Commit the regenerated files — they hold the expected checksums, they are
 not build intermediates.
+
+### After changing the Gradle version
+
+The Gradle distribution is downloaded from the Tencent mirror. Both the root
+project and `buildSrc` carry a `gradle-wrapper.properties` with
+`distributionSha256Sum`, so the wrapper aborts if the downloaded bytes do not
+match the official `gradle-9.9.3-bin.zip.sha256`.
+
+**When upgrading Gradle, update the version *and* the checksum in both places** —
+miss one and the IDE falls back to the official distribution for buildSrc, or
+the checksum comparison fails outright.
 
 ## License
 

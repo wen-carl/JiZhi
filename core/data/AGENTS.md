@@ -26,7 +26,7 @@ core/data/src/main/kotlin/com/jizhi/core/data/
 │   ├── WidgetCache.kt         # 当前诗指针与 Token
 │   └── WidgetSnapshot.kt      # 小组件渲染的配置快照
 ├── remote/       # Retrofit
-│   ├── SentenceResponse.kt    # DTO（@Serializable）+ toDomain()
+│   ├── SentenceResponse.kt    # DTO（@Serializable）+ toDomain() + isSuccess/successData
 │   ├── JinrishiciApiService.kt
 │   ├── GitHubReleaseApiService.kt  # 检查更新的 Release 接口 + Release/Asset DTO
 │   └── VersionComparator.kt   # 版本号比较与归一化
@@ -94,7 +94,9 @@ core/data/src/main/kotlin/com/jizhi/core/data/
   小组件与首页都按这个指针去库里取，两边显示的自然是同一首
 
 ### API 错误处理
-- `SentenceResponse.status == "success"` 表示成功
+- 判断成功统一走 `SentenceResponse.isSuccess` / `TokenResponse.isSuccess`，
+  取数据走 `SentenceResponse.successData`（失败时统一返回 null）；
+  **禁止**在业务代码里直接比较 `status` 字面量
 - 网络异常捕获后返回 `Result.failure`，由 UI 层处理 Loading/Error 状态
 - `SentenceRequestException` 只携带服务端原文，**不含本地化文案**
 

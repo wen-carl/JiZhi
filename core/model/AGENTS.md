@@ -25,7 +25,8 @@ core/model/src/main/kotlin/com/jizhi/core/model/
 ├── ThemeSeeds.kt         # 四个种子色
 ├── ThemeMode.kt          # 亮暗模式（跟随系统 / 浅 / 深）
 ├── Contrast.kt           # WCAG 对比度（相对亮度、比值、可读性）
-├── WidgetOptions.kt      # 字体 / 颜色 / 更新周期 / 保留条数选项
+├── WidgetOptions.kt      # 字体 / 颜色 / 更新周期 / 保留条数选项（字面量唯一来源）
+├── FontId.kt            # 字体 id（持久化标识）与系统字族名常量
 ├── CiTitlesLoader.kt     # 词牌库加载（classpath 资源）
 └── resources/ci_titles.json   # 词牌库（1237 条 + 272 条别名映射）
 ```
@@ -43,6 +44,7 @@ core/model/src/main/kotlin/com/jizhi/core/model/
 | 取色器色盘 | `ColorPalette.kt` |
 | 配色角色定义 | `ColorRole.kt` |
 | 传统色预设 | `PresetPalettes.kt` |
+| 字体 id 与系统字族名 | `FontId.kt` |
 | 种子色 | `ThemeSeeds.kt` |
 | 对比度计算 | `Contrast.kt` |
 | 设置项选项表 | `WidgetOptions.kt` |
@@ -61,7 +63,10 @@ core/model/src/main/kotlin/com/jizhi/core/model/
 ### 本地化不在本层
 本模块拿不到 `R.string`，因此：
 
-- 枚举只保留**数值**（`LineBreakMode` / `UpdateIntervalOptions` / `HistoryKeepCountOptions`）
+- 本层只保留**数值与稳定标识**（`LineBreakMode` / `UpdateIntervalOptions` /
+  `HistoryKeepCountOptions` / `WidgetColors` 色值 / `FontId` 字体 id）
+- `FontId` 的值是**持久化契约** —— 写进 DataStore 的字体 id 只能追加不能改名，
+  改名会让老用户已保存的设置失效
 - 显示名集中在 `app/ui/theme/ThemeLabels.kt`，由 app 层按当前语言解析
 - 缺失的标题 / 朝代 / 作者以**空串**承载，由 app 层渲染时补兜底文案
 
